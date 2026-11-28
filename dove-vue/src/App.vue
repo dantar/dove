@@ -10,6 +10,7 @@ import { useBrowseData } from './stores/browse-data';
 import { SchedaOggettoCampoStarsHandler } from './stores/schede-by-schema';
 import UndoableActionsStack from './components/UndoableActionsStack.vue';
 import type { RepoAccessObj } from './models/app-user';
+import PwaUpdatePrompt from './components/PwaUpdatePrompt.vue';
 
 const loggedUser = useLoggedUser();
 const router = useRouter();
@@ -89,6 +90,7 @@ async function logout() {
   <div v-else>
     <LoginForm></LoginForm>
   </div>
+  <PwaUpdatePrompt></PwaUpdatePrompt>
 </template>
 
 <style scoped>
@@ -100,6 +102,8 @@ async function logout() {
   align-items: center;
   gap: 10px;
   padding: 6px 10px;
+  /* sotto il notch/status bar quando installata come app */
+  padding-top: max(6px, env(safe-area-inset-top));
   background-color: white;
   border-bottom: 1px solid #ccc;
 }

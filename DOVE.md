@@ -66,6 +66,15 @@ Production runs on the `dantar` host (SSH alias in `~/.ssh/config`) as compose p
 - Vite aliases `@` to `src`. The SPA uses HTML5 history and nginx history fallback.
 - ESLint, Oxlint, and `vue-tsc --build` are configured; no frontend automated tests exist.
 
+### Installable PWA
+
+- `vite-plugin-pwa` (configured in `vite.config.ts`) generates `manifest.webmanifest` (`display: standalone`, `start_url`/`scope` `/`, theme `#1f4e79`) and a Workbox service worker `sw.js` that precaches **only the built app shell**. `/backend/*`, `/images/*` and `config.json` are never cached or intercepted, so there is no offline data; without a network the app cannot start because `config.json` is fetched before mounting.
+- Updates are prompt-based: `PwaUpdatePrompt.vue` registers the service worker, checks for a new version hourly and when the app becomes visible, and shows "Nuova versione disponibile" with an Aggiorna button. A deploy therefore reaches installed apps only after the user accepts.
+- Icons: the source is `public/dove-icon.svg` (archive-box glyph plus "Dove" lettering as stroked paths, full-bleed, artwork inside the maskable safe zone). The PNGs, `apple-touch-icon-180x180.png` and `favicon.ico` are generated once with `npx pwa-assets-generator` (config in `pwa-assets.config.ts`) and committed; rerun it after changing the SVG.
+- `index.html` carries the iOS/cross-platform tags (`apple-touch-icon`, `apple-mobile-web-app-title`, `theme-color`, `viewport-fit=cover`); the header and the floating actions button pad for `env(safe-area-inset-*)`.
+- `deploy/frontend/nginx.conf` serves `index.html`, SPA routes, `sw.js`, `registerSW.js`, `manifest.webmanifest` (as `application/manifest+json`) and `config.json` with `Cache-Control: no-cache`, and `/assets/*` (content-hashed) as `immutable` for a year.
+- Platform notes: Android Chromium browsers offer "Install app" automatically; iOS/iPadOS installs only through Share → Add to Home Screen, and the installed app has its own cookie jar, so users log in again there; desktop Chrome/Edge install from the address bar.
+
 ### User-facing features
 
 - Login and active-repository selection from `src/stores/logged-user.ts` and `src/services/backend-auth.ts`.

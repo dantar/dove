@@ -22,7 +22,7 @@ const open = defineModel<boolean>('open', { default: false });
 .actions-fab {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 9;
   width: 56px;
   height: 56px;
