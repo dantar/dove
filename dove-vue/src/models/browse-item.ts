@@ -89,3 +89,10 @@ export interface OggettoBrowseDto {
     posto: PostoObj;
     oggetto: OggettoObj;
 }
+
+export interface PostoTreeNodeDto {
+    repo: string;
+    posto: PostoObj;
+    posti: PostoTreeNodeDto[];
+    numeroOggetti: number;
+}

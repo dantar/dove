@@ -2,16 +2,18 @@
 import { useBrowseData } from '@/stores/browse-data';
 import QrLauncher from './QrLauncher.vue';
 import { ref, watch } from 'vue';
-import PostoBreadcrumbs from './PostoBreadcrumbs.vue';
-import type { PostoBrowseDto } from '@/models/browse-item';
+import { useRouter } from 'vue-router';
+import type { PostoBrowseDto, PostoObj } from '@/models/browse-item';
 import ItemsGallery from './ItemsGallery.vue';
 import SchedaOggettoView from './SchedaOggettoView.vue';
-import PostoHeader from './PostoHeader.vue';
 import Heroicon from './Heroicon.vue';
 import CardFormat from './CardFormat.vue';
 import ImageThumb from './ImageThumb.vue';
 import OggettoShort from './OggettoShort.vue';
-import SlidingDrawer from './SlidingDrawer.vue';
+import PostoTitle from './PostoTitle.vue';
+import PostoMappa from './PostoMappa.vue';
+import ActionsFab from './ActionsFab.vue';
+import PopupDialog from './PopupDialog.vue';
 
 interface Props {
   uuid: string,
@@ -19,114 +21,152 @@ interface Props {
 const props = defineProps<Props>();
 
 const browse = useBrowseData();
+const router = useRouter();
 
 const browsed = ref<PostoBrowseDto>();
+const mappa = ref(false);
+const actions = ref(false);
+const editing = ref(false);
+const freeze = ref(false);
+const form = ref<PostoObj>();
+
 async function loadPosto(uuid: string) {
+  mappa.value = false;
+  actions.value = false;
+  editing.value = false;
   browsed.value = await browse.browsePostoDetails(uuid);
 }
 loadPosto(props.uuid)
 watch(() => props.uuid, loadPosto);
 
-async function addPosto(text: string) {
-  addingPosto.value = true;
+async function addPosto(code: string) {
   const b = browsed.value as PostoBrowseDto;
-  if (b.posto) {
-    b.posti.push(await browse.addPosto(b.posto.id, text));
-  } else {
-    b.posti.push(await browse.addRoot(text));
+  freeze.value = true;
+  try {
+    const created = await browse.addPosto(b.posto.id, code);
+    actions.value = false;
+    router.push(`/posto/${created.id}`);
+  } finally {
+    freeze.value = false;
   }
-  addingPosto.value = false;
 }
 
 async function addOggetto(codes: string[]) {
-  addingOggetto.value = true;
   const b = browsed.value as PostoBrowseDto;
-  const os = await browse.addCodes(b.posto.id, codes);
-  b.oggetti.push(...os);
-  addingOggetto.value = false;
+  freeze.value = true;
+  try {
+    const os = await browse.addCodes(b.posto.id, codes);
+    b.oggetti.push(...os);
+    actions.value = false;
+  } finally {
+    freeze.value = false;
+  }
 }
 
-const addingPosto = ref(false);
-const addingOggetto = ref(false);
+function iniziaModifica() {
+  const b = browsed.value as PostoBrowseDto;
+  form.value = { ...b.posto };
+  actions.value = false;
+  editing.value = true;
+}
+
+function annullaModifica() {
+  editing.value = false;
+  form.value = undefined;
+}
+
+async function saveData() {
+  const b = browsed.value as PostoBrowseDto;
+  freeze.value = true;
+  try {
+    const updated = await browse.updatePosto(form.value as PostoObj);
+    b.posto.nome = updated.nome;
+    editing.value = false;
+  } finally {
+    freeze.value = false;
+  }
+}
 
 </script>
 <template>
-  <div v-if="browsed">
-    <SlidingDrawer v-if="browsed.breadcrumbs && browsed.breadcrumbs.length > 0">
-      <template #title>Posizione</template>
-      <template #menu>&nbsp;</template>
-      <template #content>
-        <PostoBreadcrumbs :posti="browsed.breadcrumbs"></PostoBreadcrumbs>
+  <div v-if="browsed && browsed.posto" class="posto-details">
+    <PostoTitle :posto="browsed.posto" :breadcrumbs="browsed.breadcrumbs" @click="mappa = true"></PostoTitle>
+
+    <h3 class="section-title">
+      Oggetti <template v-if="browsed.oggetti.length > 0">(x{{ browsed.oggetti.length }})</template>
+    </h3>
+    <ItemsGallery :items="browsed.oggetti">
+      <template #item="{ item }">
+        <RouterLink :to="`/oggetto/${item.id}`">
+          <CardFormat>
+            <template #header>
+              <div class="oggetto-header">
+                <OggettoShort :oggetto="item"></OggettoShort>
+              </div>
+            </template>
+            <template #image>
+              <ImageThumb :uuid="item.id" :image="item.thumbnail"></ImageThumb>
+            </template>
+            <template #default>
+              <SchedaOggettoView v-if="item.scheda"
+                  :scheda="item.scheda"
+                  :form="item.scheda"
+                  :editable="false"
+                  :saving="false"
+                  :repo="item.repo"
+                  ></SchedaOggettoView>
+            </template>
+          </CardFormat>
+        </RouterLink>
       </template>
-    </SlidingDrawer>
-    <SlidingDrawer v-if="browsed.posto">
-      <template #title>Posto</template>
-      <template #menu>&nbsp;</template>
-      <template #content>
-        <div class="page-header">
-          <PostoHeader :posto="browsed.posto"></PostoHeader>
-        </div>
+      <template #empty>
+        <div class="notimportant">Nessun oggetto in questo posto</div>
       </template>
-    </SlidingDrawer>
-    <SlidingDrawer>
-      <template #title>Posti <template v-if="browsed.posti.length > 0">(x{{ browsed.posti.length }})</template></template>
-      <QrLauncher :disabled="addingPosto" mode="one" @decoded-one="text => addPosto(text)">
-        <Heroicon icon="qr-code-add"></Heroicon> Nuovo posto
+    </ItemsGallery>
+
+    <PostoMappa v-if="mappa"
+      :repo="browsed.repo"
+      :current-id="browsed.posto.id"
+      :ancestors="browsed.breadcrumbs.map(p => p.id)"
+      @close="mappa = false"></PostoMappa>
+
+    <ActionsFab v-model:open="actions" :disabled="freeze">
+      <button type="button" :disabled="freeze" @click="iniziaModifica()">
+        <Heroicon icon="pencil" /> Modifica posto
+      </button>
+      <QrLauncher mode="many" :disabled="freeze" @decoded-many="codes => addOggetto(codes)">
+        <Heroicon icon="qr-code-add" /> Aggiungi oggetti
       </QrLauncher>
-      <template #content>
-        <div class="more-posti">
-          <PostoBreadcrumbs :posti="browsed.posti">&nbsp;</PostoBreadcrumbs>
-        </div>
-      </template>
-    </SlidingDrawer>
-    <SlidingDrawer v-if="browsed.posto">
-      <template #title>Oggetti <template v-if="browsed.oggetti.length > 0">(x{{ browsed.oggetti.length }})</template></template>
-      <QrLauncher :disabled="addingOggetto" mode="many" @decoded-many="codes => addOggetto(codes)">
-        <Heroicon icon="qr-code-add"></Heroicon> Aggiungi oggetti
+      <QrLauncher mode="one" :disabled="freeze" @decoded-one="code => addPosto(code)">
+        <Heroicon icon="qr-code-add" /> Aggiungi posto
       </QrLauncher>
-      <template #content>
-        <ItemsGallery :items="browsed.oggetti">
-          <template #item="{ item }">
-            <RouterLink :to="`/oggetto/${item.id}`">
-              <CardFormat>
-                <template #header>
-                  <div class="oggetto-header">
-                    <OggettoShort :oggetto="item"></OggettoShort>
-                  </div>
-                </template>
-                <template #image>
-                  <ImageThumb :uuid="item.id" :image="item.thumbnail"></ImageThumb>
-                </template>
-                <template #default>
-                  <SchedaOggettoView v-if="item.scheda"
-                      :scheda="item.scheda"
-                      :form="item.scheda"
-                      :editable="false"
-                      :saving="false"
-                      :repo="item.repo"
-                      ></SchedaOggettoView>
-                </template>
-              </CardFormat>
-            </RouterLink>
-          </template>
-          <template #empty>
-            <div class="notimportant">Nessun oggetto in questo posto</div>
-          </template>
-        </ItemsGallery>
-        <div>
-          <QrLauncher mode="many" :disabled="addingOggetto" @decoded-many="codes => addOggetto(codes)">
-            <Heroicon icon="qr-code-add"></Heroicon>
-            Aggiungi oggetti!
-          </QrLauncher>
+    </ActionsFab>
+
+    <PopupDialog v-if="editing && form" @close="annullaModifica()">
+      <form class="edit-form" @submit.prevent="saveData()">
+        <label class="data-panel">
+          <span class="data-panel-header">Nome</span>
+          <input type="text" :placeholder="`Posto ${browsed.posto.id.split('-')[0]}`" v-model="form.nome" :disabled="freeze"/>
+        </label>
+        <div class="edit-buttons">
+          <button @click="annullaModifica()" type="button" :disabled="freeze"><Heroicon icon="cancel"/> Annulla</button>
+          <button type="submit" :disabled="freeze"><Heroicon icon="check"/> Salva</button>
         </div>
-      </template>
-    </SlidingDrawer>
+      </form>
+    </PopupDialog>
   </div>
-  <div></div>
+  <div v-else>Loading...</div>
 </template>
 <style scoped>
-.moreposto {
+.posto-details {
+  /* spazio per il pulsante azioni flottante */
+  padding-bottom: 88px;
+}
+.section-title {
   font-size: 0.9rem;
+  font-weight: normal;
+  color: gray;
+  margin: 1rem 10px 0.5rem;
 }
 .oggetto-header {
   text-align: center;
@@ -139,12 +179,18 @@ const addingOggetto = ref(false);
 .card-image .identicon {
   padding: 15%;
 }
-.page-header {
-  padding-left: 10px;
-  font-size: 1.2em;
-  background-color: #ddd;
+.edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.more-posti {
-  padding-left: 20px;
+.edit-form input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+.edit-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 </style>

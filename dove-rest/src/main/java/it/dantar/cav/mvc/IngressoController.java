@@ -2,7 +2,10 @@ package it.dantar.cav.mvc;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -43,6 +46,56 @@ public class IngressoController {
 	@GetMapping("/posto")
 	public List<Posto> getPostoAll() {
 		return postoDao.findAll();
+	}
+
+	@GetMapping("/repo/{uuid}/tree")
+	public PostoTreeNodeDto getRepoTree(@PathVariable("uuid") String uuid) {
+		Posto root = postoDao.findById(uuid).orElseThrow(IllegalArgumentException::new);
+		if (root.getPercorso() != null) {
+			throw new IllegalArgumentException(String.format("%s is not a repository root", uuid));
+		}
+		List<Posto> posti = postoDao.findRepoTree(root.getId(), root.getPathId());
+		Map<String, PostoTreeNodeDto> byPathId = new HashMap<>();
+		Map<String, PostoTreeNodeDto> byId = new HashMap<>();
+		for (Posto posto : posti) {
+			PostoTreeNodeDto node = new PostoTreeNodeDto().setRepo(root.getId()).setPosto(posto);
+			byPathId.put(posto.getPathId(), node);
+			byId.put(posto.getId(), node);
+		}
+		for (Posto posto : posti) {
+			if (posto.getPercorso() == null) {
+				continue;
+			}
+			String[] labels = posto.getPercorso().split("\\.");
+			PostoTreeNodeDto parent = byPathId.get(labels[labels.length - 1]);
+			if (parent != null) {
+				parent.getPosti().add(byId.get(posto.getId()));
+			}
+		}
+		if (!byId.isEmpty()) {
+			for (Object[] row : oggettoDao.countByPosti(byId.keySet())) {
+				PostoTreeNodeDto node = byId.get((String) row[0]);
+				if (node != null) {
+					node.setNumeroOggetti(((Number) row[1]).longValue());
+				}
+			}
+		}
+		PostoTreeNodeDto rootNode = byId.get(root.getId());
+		sortTree(rootNode);
+		return rootNode;
+	}
+
+	private static final Comparator<PostoTreeNodeDto> TREE_ORDER = Comparator
+			.comparing((PostoTreeNodeDto n) -> displayName(n.getPosto()), String.CASE_INSENSITIVE_ORDER)
+			.thenComparing(n -> n.getPosto().getId());
+
+	private static String displayName(Posto posto) {
+		return posto.getNome() == null || posto.getNome().isBlank() ? posto.getId() : posto.getNome();
+	}
+
+	private void sortTree(PostoTreeNodeDto node) {
+		node.getPosti().sort(TREE_ORDER);
+		node.getPosti().forEach(this::sortTree);
 	}
 
 	@PostMapping("/posto")
