@@ -6,6 +6,7 @@ import AddPhotosButton from './AddPhotosButton.vue';
 import PostoPath from './PostoPath.vue';
 import PostoMappa from './PostoMappa.vue';
 import ActionsFab from './ActionsFab.vue';
+import BackButton from './BackButton.vue';
 import SchedaOggettoView from './SchedaOggettoView.vue';
 import ItemsGallery from './ItemsGallery.vue';
 import ImageThumb from './ImageThumb.vue';
@@ -209,21 +210,24 @@ function saveCheckout() {
 
 <template>
     <div v-if="browsed" class="oggetto-page">
-        <div class="oggetto-title" role="button" tabindex="0"
-            @click="mappa = !!browsed.posto"
-            @keydown.enter.self="mappa = !!browsed.posto">
-            <PostoPath v-if="browsed.posto" :posti="browsed.breadcrumbs.concat(browsed.posto)"></PostoPath>
-            <form class="oggetto-main" @submit.prevent="saveData()">
-                <OggettoShort :oggetto="browsed.oggetto">
-                    <template #nome v-if="browsed.oggetto.nome == ''">
-                        <input type="text" @click.stop.prevent :placeholder="`Oggetto ${browsed.oggetto.id.split('-')[0]}`" v-model="(form as OggettoObj).nome" :disabled="freeze"/>
-                    </template>
-                </OggettoShort>
-                <button v-if="!editing && browsed.oggetto.nome == '' && form?.nome != ''"
-                    type="submit" :disabled="freeze" @click.stop><Heroicon icon="check"/> Salva</button>
-                <Heroicon v-if="browsed.posto" class="oggetto-map-icon" icon="map" />
-            </form>
-            <div class="notimportant">ID: {{ browsed.oggetto.id }}</div>
+        <div class="oggetto-header">
+            <BackButton v-if="browsed.posto" :to="`/posto/${browsed.posto.id}`" />
+            <div class="oggetto-title" role="button" tabindex="0"
+                @click="mappa = !!browsed.posto"
+                @keydown.enter.self="mappa = !!browsed.posto">
+                <PostoPath v-if="browsed.posto" :posti="browsed.breadcrumbs.concat(browsed.posto)"></PostoPath>
+                <form class="oggetto-main" @submit.prevent="saveData()">
+                    <OggettoShort :oggetto="browsed.oggetto">
+                        <template #nome v-if="browsed.oggetto.nome == ''">
+                            <input type="text" @click.stop.prevent :placeholder="`Oggetto ${browsed.oggetto.id.split('-')[0]}`" v-model="(form as OggettoObj).nome" :disabled="freeze"/>
+                        </template>
+                    </OggettoShort>
+                    <button v-if="!editing && browsed.oggetto.nome == '' && form?.nome != ''"
+                        type="submit" :disabled="freeze" @click.stop><Heroicon icon="check"/> Salva</button>
+                    <Heroicon v-if="browsed.posto" class="oggetto-map-icon" icon="map" />
+                </form>
+                <div class="notimportant">ID: {{ browsed.oggetto.id }}</div>
+            </div>
         </div>
 
         <CardFormat class="oggetto-details">
@@ -358,10 +362,17 @@ function saveCheckout() {
     /* spazio per il pulsante azioni flottante */
     padding-bottom: 88px;
 }
-.oggetto-title {
-    cursor: pointer;
+.oggetto-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 8px 10px;
     background-color: #ddd;
+}
+.oggetto-title {
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
     font-size: 1.2em;
 }
 .oggetto-main {

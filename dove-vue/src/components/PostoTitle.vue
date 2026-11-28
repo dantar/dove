@@ -3,10 +3,12 @@ import type { PostoObj } from '@/models/browse-item';
 import ImageThumb from './ImageThumb.vue';
 import Heroicon from './Heroicon.vue';
 import PostoPath from './PostoPath.vue';
+import BackButton from './BackButton.vue';
 
 interface Props {
   posto: PostoObj,
   breadcrumbs?: PostoObj[],
+  parent?: PostoObj,
 }
 defineProps<Props>();
 
@@ -19,25 +21,35 @@ function nome(posto: PostoObj): string {
 }
 </script>
 <template>
-  <div class="posto-title" role="button" tabindex="0"
-    @click="emit('click')"
-    @keydown.enter="emit('click')">
-    <PostoPath :posti="breadcrumbs"></PostoPath>
-    <div class="posto-main">
-      <span class="title-short posto-box entity entity--posto">
-        <ImageThumb :uuid="posto.id" :image="''"></ImageThumb>
-        <span class="posto-name">{{ nome(posto) }}</span>
-      </span>
-      <Heroicon class="posto-map-icon" icon="map" />
+  <div class="posto-header">
+    <BackButton v-if="parent" :to="`/posto/${parent.id}`" />
+    <div class="posto-title" role="button" tabindex="0"
+      @click="emit('click')"
+      @keydown.enter="emit('click')">
+      <PostoPath :posti="breadcrumbs"></PostoPath>
+      <div class="posto-main">
+        <span class="title-short posto-box entity entity--posto">
+          <ImageThumb :uuid="posto.id" :image="''"></ImageThumb>
+          <span class="posto-name">{{ nome(posto) }}</span>
+        </span>
+        <Heroicon class="posto-map-icon" icon="map" />
+      </div>
+      <div class="notimportant">ID: {{ posto.id }}</div>
     </div>
-    <div class="notimportant">ID: {{ posto.id }}</div>
   </div>
 </template>
 <style scoped>
-.posto-title {
-  cursor: pointer;
+.posto-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px;
   background-color: #ddd;
+}
+.posto-title {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
   font-size: 1.2em;
 }
 .posto-main {

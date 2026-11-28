@@ -90,7 +90,7 @@ async function saveData() {
 </script>
 <template>
   <div v-if="browsed && browsed.posto" class="posto-details">
-    <PostoTitle :posto="browsed.posto" :breadcrumbs="browsed.breadcrumbs" @click="mappa = true"></PostoTitle>
+    <PostoTitle :posto="browsed.posto" :breadcrumbs="browsed.breadcrumbs" :parent="browsed.breadcrumbs[browsed.breadcrumbs.length - 1]" @click="mappa = true"></PostoTitle>
 
     <h3 class="section-title">
       Oggetti <template v-if="browsed.oggetti.length > 0">(x{{ browsed.oggetti.length }})</template>
