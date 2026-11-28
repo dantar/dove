@@ -36,4 +36,24 @@ const emit = defineEmits<{
   flex-direction: column;
   gap: 8px;
 }
+.actions-list :slotted(.actions-group) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.actions-list :slotted(.actions-group-title) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: gray;
+}
+.actions-list :slotted(.actions-group-title svg) {
+  width: 1rem;
+  height: 1rem;
+}
+.actions-list :slotted(.actions-group + .actions-group) {
+  border-top: 1px solid #ddd;
+  padding-top: 8px;
+}
 </style>

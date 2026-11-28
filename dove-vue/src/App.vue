@@ -57,28 +57,32 @@ async function logout() {
       <UndoableActionsStack></UndoableActionsStack>
       <RouterView />
       <ActionsMenu v-if="popupMain" title="Menu" icon="menu" @close="popupMain = false">
-        <QrLauncher v-if="browse.repo" mode="one" @decoded-one="cercaQr">
-          <Heroicon icon="qr-code-search" /> Cerca codice QR
-        </QrLauncher>
-        <button v-if="browse.repo" type="button" @click="vai('/search')">
-          <Heroicon icon="search" /> Ricerca avanzata
-        </button>
-        <button v-if="browse.repo" type="button" @click="vai(`/posto/${browse.repo}`)">
-          <Heroicon icon="archive-box" /> Archivio
-        </button>
-        <button type="button" @click="vai('/print')">
-          <Heroicon icon="printer" /> Stampa etichette
-        </button>
-        <template v-if="loggedUser.user.repos.length > 1">
+        <div v-if="browse.repo" class="actions-group">
+          <div class="actions-group-title"><Heroicon icon="search" /> Ricerca</div>
+          <QrLauncher mode="one" @decoded-one="cercaQr">
+            <Heroicon icon="qr-code-search" /> Cerca codice QR
+          </QrLauncher>
+          <button type="button" @click="vai('/search')">
+            <Heroicon icon="search" /> Ricerca avanzata
+          </button>
+        </div>
+        <div v-if="loggedUser.user.repos.length > 0" class="actions-group">
+          <div class="actions-group-title"><Heroicon icon="archive-box" /> Archivio</div>
           <button v-for="access in loggedUser.user.repos" :key="access.root.id" type="button"
             :class="{ 'repo-active': access.root.id == browse.repo }"
             @click="cambiaRepo(access)">
-            <Heroicon :icon="access.root.id == browse.repo ? 'check' : 'archive-box'" /> {{ nomeRepo(access) }}
+            <Heroicon :icon="access.root.id == browse.repo ? 'archive-box-check' : 'archive-box'" /> {{ nomeRepo(access) }}
           </button>
-        </template>
-        <button type="button" :disabled="loggedUser.loading" @click="logout()">
-          <Heroicon icon="logout" /> Logout
-        </button>
+        </div>
+        <div class="actions-group">
+          <div class="actions-group-title"><Heroicon icon="gear" /> Altro</div>
+          <button type="button" @click="vai('/print')">
+            <Heroicon icon="printer" /> Stampa etichette
+          </button>
+          <button type="button" :disabled="loggedUser.loading" @click="logout()">
+            <Heroicon icon="logout" /> Logout
+          </button>
+        </div>
       </ActionsMenu>
     </main>
   </div>
