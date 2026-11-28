@@ -9,11 +9,17 @@ import Heroicon from './Heroicon.vue';
 interface Props {
   repo: string,
   currentId: string,
-  ancestors: string[],
+  ancestors?: string[],
   mode?: 'navigate' | 'pick',
   title?: string,
+  expandAll?: boolean,
 }
-const props = withDefaults(defineProps<Props>(), { mode: 'navigate', title: 'Mappa' });
+const props = withDefaults(defineProps<Props>(), {
+  ancestors: () => [],
+  mode: 'navigate',
+  title: 'Mappa',
+  expandAll: false,
+});
 
 const emit = defineEmits<{
   (e: 'close'): void,
@@ -24,6 +30,12 @@ const browse = useBrowseData();
 const tree = ref<PostoTreeNodeDto>();
 const error = ref(false);
 const expanded = ref(new Set<string>(props.ancestors));
+
+function idsWithChildren(node: PostoTreeNodeDto): string[] {
+  return node.posti.length === 0
+    ? []
+    : [node.posto.id, ...node.posti.flatMap(idsWithChildren)];
+}
 
 function toggle(id: string) {
   const next = new Set(expanded.value);
@@ -37,7 +49,11 @@ function toggle(id: string) {
 
 onMounted(async () => {
   try {
-    tree.value = await browse.fetchRepoTree(props.repo);
+    const loaded = await browse.fetchRepoTree(props.repo);
+    if (props.expandAll) {
+      expanded.value = new Set(idsWithChildren(loaded));
+    }
+    tree.value = loaded;
   } catch (e) {
     console.log(e);
     error.value = true;
@@ -53,6 +69,7 @@ onMounted(async () => {
         :current-id="currentId"
         :expanded="expanded"
         :mode="mode"
+        root
         @toggle="toggle"
         @navigate="emit('close')"
         @select="p => emit('select', p)" />

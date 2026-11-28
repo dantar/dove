@@ -1,21 +1,28 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import Heroicon from './components/Heroicon.vue';
 import LoginForm from './components/LoginForm.vue';
 import QrLauncher from './components/QrLauncher.vue';
 import ActionsMenu from './components/ActionsMenu.vue';
 import { useLoggedUser } from './stores/logged-user';
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useBrowseData } from './stores/browse-data';
 import { SchedaOggettoCampoStarsHandler } from './stores/schede-by-schema';
 import UndoableActionsStack from './components/UndoableActionsStack.vue';
 import type { RepoAccessObj } from './models/app-user';
 import PwaUpdatePrompt from './components/PwaUpdatePrompt.vue';
+import PostoMappa from './components/PostoMappa.vue';
 
 const loggedUser = useLoggedUser();
 const router = useRouter();
+const route = useRoute();
 
 const popupMain = ref(false);
+// repo di cui mostrare la Mappa (aperta dai pulsanti repo del menu)
+const mappaRepo = ref<string>();
+// Posto della pagina corrente, evidenziato nella Mappa
+const currentPostoId = computed(() =>
+  route.path.startsWith('/posto/') ? String(route.params.uuid) : '');
 
 const browse = useBrowseData();
 
@@ -33,7 +40,8 @@ function cercaQr(uuid: string) {
 
 function cambiaRepo(access: RepoAccessObj) {
   browse.switchToRepo(access);
-  vai(`/posto/${access.root.id}`);
+  popupMain.value = false;
+  mappaRepo.value = access.root.id;
 }
 
 function nomeRepo(access: RepoAccessObj): string {
@@ -85,6 +93,11 @@ async function logout() {
           </button>
         </div>
       </ActionsMenu>
+      <PostoMappa v-if="mappaRepo"
+        :repo="mappaRepo"
+        :current-id="currentPostoId"
+        expand-all
+        @close="mappaRepo = undefined"></PostoMappa>
     </main>
   </div>
   <div v-else>

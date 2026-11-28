@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import type { PostoObj, PostoTreeNodeDto } from '@/models/browse-item';
 import Heroicon from './Heroicon.vue';
+import ImageThumb from './ImageThumb.vue';
 
 interface Props {
   node: PostoTreeNodeDto,
   currentId: string,
   expanded: Set<string>,
   mode?: 'navigate' | 'pick',
+  // radice del repo: niente toggle, sempre espansa
+  root?: boolean,
 }
-withDefaults(defineProps<Props>(), { mode: 'navigate' });
+withDefaults(defineProps<Props>(), { mode: 'navigate', root: false });
 
 const emit = defineEmits<{
   (e: 'toggle', id: string): void,
@@ -23,23 +26,34 @@ function nome(node: PostoTreeNodeDto): string {
 <template>
   <li class="tree-node">
     <div class="tree-row" :class="{ current: node.posto.id === currentId }">
-      <button v-if="node.posti.length > 0" type="button" class="tree-toggle"
-        :aria-expanded="expanded.has(node.posto.id)"
-        @click="emit('toggle', node.posto.id)">
-        <Heroicon :icon="expanded.has(node.posto.id) ? 'chevron-down' : 'chevron-right'" />
-      </button>
-      <span v-else class="tree-toggle-spacer"></span>
-      <button v-if="mode === 'pick'" type="button" class="tree-link tree-pick"
+      <template v-if="!root">
+        <button v-if="node.posti.length > 0" type="button" class="tree-toggle"
+          :aria-expanded="expanded.has(node.posto.id)"
+          :aria-label="expanded.has(node.posto.id) ? 'Comprimi' : 'Espandi'"
+          @click="emit('toggle', node.posto.id)">
+          <Heroicon icon="chevron-right" :class="{ rotated: expanded.has(node.posto.id) }" />
+        </button>
+        <button v-else type="button" class="tree-toggle tree-leaf" disabled aria-hidden="true" tabindex="-1">
+          <span class="tree-dot"></span>
+        </button>
+      </template>
+
+      <button v-if="mode === 'pick'" type="button" class="tree-link"
         :disabled="node.posto.id === currentId"
         @click="emit('select', node.posto)">
-        {{ nome(node) }}
+        <ImageThumb :uuid="node.posto.id" :image="''"></ImageThumb>
+        <span class="tree-name">{{ nome(node) }}</span>
       </button>
-      <RouterLink v-else class="tree-link" :to="`/posto/${node.posto.id}`" @click="emit('navigate', node.posto.id)">
-        {{ nome(node) }}
+      <RouterLink v-else :to="`/posto/${node.posto.id}`" custom v-slot="{ navigate }">
+        <button type="button" class="tree-link" @click="navigate(); emit('navigate', node.posto.id)">
+          <ImageThumb :uuid="node.posto.id" :image="''"></ImageThumb>
+          <span class="tree-name">{{ nome(node) }}</span>
+        </button>
       </RouterLink>
+
       <span class="tree-count" :title="`${node.numeroOggetti} oggetti`">{{ node.numeroOggetti }}</span>
     </div>
-    <ul v-if="node.posti.length > 0 && expanded.has(node.posto.id)" class="tree-children">
+    <ul v-if="node.posti.length > 0 && (root || expanded.has(node.posto.id))" class="tree-children">
       <PostoTreeNode v-for="child in node.posti" :key="child.posto.id"
         :node="child"
         :current-id="currentId"
@@ -57,7 +71,7 @@ function nome(node: PostoTreeNodeDto): string {
 }
 .tree-children {
   margin: 0;
-  padding-left: 1.2rem;
+  padding-left: calc(0.9rem + 3px);
 }
 .tree-row {
   display: flex;
@@ -71,30 +85,55 @@ function nome(node: PostoTreeNodeDto): string {
   font-weight: bold;
 }
 .tree-toggle {
-  display: flex;
-  padding: 2px;
+  width: 1.8rem;
+  height: 1.8rem;
   min-width: 0;
+  padding: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .tree-toggle svg {
   width: 1rem;
   height: 1rem;
+  transition: transform 0.2s ease;
 }
-.tree-toggle-spacer {
-  display: inline-block;
-  width: calc(1rem + 4px);
-  flex-shrink: 0;
+.tree-toggle svg.rotated {
+  transform: rotate(90deg);
+}
+.tree-leaf {
+  opacity: 0.4;
+  cursor: default;
+}
+.tree-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: gray;
 }
 .tree-link {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  font-weight: inherit;
+}
+.tree-link :deep(.identicon),
+.tree-link :deep(.imagethumb) {
+  width: 1.4rem;
+  height: 1.4rem;
+  flex-shrink: 0;
+}
+.tree-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tree-pick {
-  text-align: left;
-  min-width: 0;
-}
 .tree-count {
+  flex-shrink: 0;
   font-size: 0.8rem;
   color: gray;
   border: 1px solid #ccc;
