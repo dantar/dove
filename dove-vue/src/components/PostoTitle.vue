@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import type { PostoObj } from '@/models/browse-item';
-import { computed } from 'vue';
 import ImageThumb from './ImageThumb.vue';
 import Heroicon from './Heroicon.vue';
+import PostoPath from './PostoPath.vue';
 
 interface Props {
   posto: PostoObj,
   breadcrumbs?: PostoObj[],
 }
-const props = defineProps<Props>();
+defineProps<Props>();
 
 const emit = defineEmits<{
   (e: 'click'): void,
@@ -17,14 +17,12 @@ const emit = defineEmits<{
 function nome(posto: PostoObj): string {
   return posto.nome || `Posto ${posto.id.split('-')[0]}`;
 }
-
-const path = computed(() => (props.breadcrumbs ?? []).map(nome).join(' › '));
 </script>
 <template>
   <div class="posto-title" role="button" tabindex="0"
     @click="emit('click')"
     @keydown.enter="emit('click')">
-    <div v-if="path" class="posto-path">{{ path }}</div>
+    <PostoPath :posti="breadcrumbs"></PostoPath>
     <div class="posto-main">
       <span class="title-short posto-box entity entity--posto">
         <ImageThumb :uuid="posto.id" :image="''"></ImageThumb>
@@ -41,13 +39,6 @@ const path = computed(() => (props.breadcrumbs ?? []).map(nome).join(' › '));
   padding: 8px 10px;
   background-color: #ddd;
   font-size: 1.2em;
-}
-.posto-path {
-  font-size: 0.75rem;
-  color: #555;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .posto-main {
   display: flex;

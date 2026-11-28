@@ -69,8 +69,8 @@ Production runs on the `dantar` host (SSH alias in `~/.ssh/config`) as compose p
 ### User-facing features
 
 - Login and active-repository selection from `src/stores/logged-user.ts` and `src/services/backend-auth.ts`.
-- Location hierarchy browsing, breadcrumb navigation, location naming, and creation of root/child locations through QR scans: `PostoDetails.vue`, `PostoHeader.vue`, `QrScanner.vue`.
-- Object browsing/editing, gallery image capture/upload/delete, thumbnail choice, relocation by scanned location, deletion, and checkout: `OggettoDetails.vue`, `CameraAdvanced.vue`, `AddPhotosButton.vue`, `browse-data.ts`.
+- Location details (`PostoDetails.vue`): a compact header (`PostoTitle.vue`) with the ancestor path, followed by the location's items. Tapping the header opens the "Mappa" popup (`PostoMappa.vue`, `PostoTreeNode.vue`; also used in `pick` mode to choose a destination): the repository tree with expand/collapse toggles and per-location item counts, the current location highlighted and its ancestors expanded; tapping a node navigates to it. A floating pen+plus button (`ActionsFab.vue`) opens the actions popup: rename the location, add items by QR, or add a child location by QR (then navigates to it). `PostoHeader.vue` with inline renaming is still used by `SearchPage.vue`.
+- Object details (`OggettoDetails.vue`): a header with the location path (`PostoPath.vue`) and the item name (an inline name input for unnamed items), then the item card and its gallery. Tapping the header opens the Mappa with the item's location highlighted. The floating actions button offers edit, add photos (`AddPhotosButton.vue`/`CameraAdvanced.vue`), move by scanned location QR or by picking a location from the Mappa (`PostoMappa` in `pick` mode), delete, and one checkout per repository checkout schema. Image popup sets the cover or deletes a photo.
 - Five-second undo windows for object deletion and checkout: `undoable-actions.ts` and `UndoableActionsStack.vue`.
 - Repository-configured item forms with text, chips, stars, and quantity field components; the frontend dynamically renders schema fields from the authenticated user's repository data.
 - Schema-driven search with infinite scrolling and a fixed page size of five: `SearchPage.vue` and `search-data.ts`.
@@ -117,6 +117,7 @@ All routes below require authentication unless noted otherwise.
 | `/posto`, `/posto/{uuid}` | List, read, and save locations. |
 | `/posto/{branch}`, `/posto/{parent}/{branch}` | Create root or child locations. |
 | `/posto/{main}/codes` | Associate/reuse scanned object codes at a location. |
+| `/repo/{uuid}/tree` | `GET` the whole location tree of a repository root as nested `PostoTreeNodeDto` (`repo`, `posto`, `posti`, `numeroOggetti`); fails for non-root ids. Feeds the Mappa popup. |
 | `/oggetto`, `/oggetto/{uuid}` | List, read, create/save, or delete items. |
 | `/oggetto/{uuid}/picture`, `/gallery/{uuid}`, `/picture/{uuid}/{code}` | Add one image, add many images, or delete an image. |
 | `/oggetto/{id}/drop/{prefix}`, `/oggetto/{id}/checkout` | Prefix/rekey an item ID, or snapshot it into checkout and remove the active item/images. |

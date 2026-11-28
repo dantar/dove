@@ -3,7 +3,9 @@ import { useBrowseData } from '@/stores/browse-data';
 import { ref, watch } from 'vue';
 import { oggettoName, SchedaBySchema, SchedaOggetto, type OggettoBrowseDto, type OggettoObj } from '@/models/browse-item';
 import AddPhotosButton from './AddPhotosButton.vue';
-import PostoBreadcrumbs from './PostoBreadcrumbs.vue';
+import PostoPath from './PostoPath.vue';
+import PostoMappa from './PostoMappa.vue';
+import ActionsFab from './ActionsFab.vue';
 import SchedaOggettoView from './SchedaOggettoView.vue';
 import ItemsGallery from './ItemsGallery.vue';
 import ImageThumb from './ImageThumb.vue';
@@ -12,7 +14,6 @@ import QrLauncher from './QrLauncher.vue';
 import CardFormat from './CardFormat.vue';
 import OggettoShort from './OggettoShort.vue';
 import PopupDialog from './PopupDialog.vue';
-import SlidingDrawer from './SlidingDrawer.vue';
 import { useRouter } from 'vue-router';
 import { UndoableAction, useUndoableActions } from '@/stores/undoable-actions';
 import type { TipoSchedaOggetto } from '@/stores/schede-by-schema';
@@ -31,6 +32,9 @@ const selectedImage = ref('');
 const browsed = ref<OggettoBrowseDto>();
 const editing = ref(false);
 const freeze = ref(false);
+const mappa = ref(false);
+const pickDestinazione = ref(false);
+const actions = ref(false);
 
 const undoables = useUndoableActions();
 
@@ -43,7 +47,12 @@ async function loadOggetto(uuid: string) {
 }
 loadOggetto(props.uuid)
 
-watch(() => props.uuid, loadOggetto);
+watch(() => props.uuid, (uuid) => {
+    mappa.value = false;
+    pickDestinazione.value = false;
+    actions.value = false;
+    loadOggetto(uuid);
+});
 
 function setOggetto(o: OggettoObj) {
     form.value = JSON.parse(JSON.stringify(o));
@@ -83,16 +92,27 @@ async function refreshThumbnail() {
     }
 }
 
+async function spostaInPosto(idPosto: string) {
+    pickDestinazione.value = false;
+    actions.value = false;
+    const o = (form.value as OggettoObj);
+    o.idPosto = idPosto;
+    await saveData();
+}
+
 async function spostaOggettoIn(code: string) {
     freeze.value = true;
     const destination = await browse.getAnyObj(code);
     if (destination.posto && !destination.oggetto) {
-        const o = (form.value as OggettoObj);
-        o.idPosto = destination.id;
-        await saveData();
+        await spostaInPosto(destination.id);
     } else {
         freeze.value = false;
     }
+}
+
+function azione(f: () => void) {
+    actions.value = false;
+    f();
 }
 
 function clickImage(id: string) {
@@ -188,88 +208,87 @@ function saveCheckout() {
 </script>
 
 <template>
-    <div v-if="browsed">
-        <SlidingDrawer>
-            <template #title>Posizione</template>
-            <QrLauncher @decoded-one="(code) => spostaOggettoIn(code)">
-                <Heroicon icon="qr-code"></Heroicon> Sposta
+    <div v-if="browsed" class="oggetto-page">
+        <div class="oggetto-title" role="button" tabindex="0"
+            @click="mappa = !!browsed.posto"
+            @keydown.enter.self="mappa = !!browsed.posto">
+            <PostoPath v-if="browsed.posto" :posti="browsed.breadcrumbs.concat(browsed.posto)"></PostoPath>
+            <form class="oggetto-main" @submit.prevent="saveData()">
+                <OggettoShort :oggetto="browsed.oggetto">
+                    <template #nome v-if="browsed.oggetto.nome == ''">
+                        <input type="text" @click.stop.prevent :placeholder="`Oggetto ${browsed.oggetto.id.split('-')[0]}`" v-model="(form as OggettoObj).nome" :disabled="freeze"/>
+                    </template>
+                </OggettoShort>
+                <button v-if="!editing && browsed.oggetto.nome == '' && form?.nome != ''"
+                    type="submit" :disabled="freeze" @click.stop><Heroicon icon="check"/> Salva</button>
+                <Heroicon v-if="browsed.posto" class="oggetto-map-icon" icon="map" />
+            </form>
+            <div class="notimportant">ID: {{ browsed.oggetto.id }}</div>
+        </div>
+
+        <CardFormat class="oggetto-details">
+            <template #image>
+            </template>
+            <div class="oggetto-img">
+                <ImageThumb @click="selectedImage = browsed.oggetto.thumbnail" class="mainthumb" :uuid="browsed.oggetto.id" :image="browsed.oggetto.thumbnail"></ImageThumb>
+            </div>
+            <SchedaOggettoView v-if="form?.scheda"
+                :scheda="browsed.oggetto.scheda"
+                :form="form?.scheda"
+                :editable="false"
+                :saving="freeze"
+                :repo="browsed.repo"
+                ></SchedaOggettoView>
+        </CardFormat>
+
+        <h3 class="section-title">
+            Galleria <template v-if="browsed.oggetto.immagini.length > 0">(x{{ browsed.oggetto.immagini.length }})</template>
+        </h3>
+        <ItemsGallery :items="browsed.oggetto.immagini.filter(
+            item => item != browsed?.oggetto.thumbnail
+        )">
+            <template #item="{ item }">
+                <div style="position: relative;">
+                    <ImageThumb @click="clickImage(item)" :uuid="`${uuid}`" :image="`${item}`" :class="{expanded: selectedImage == item}"></ImageThumb>
+                </div>
+            </template>
+            <template #empty>
+                <div class="notimportant">Questo oggetto non ha foto.</div>
+            </template>
+        </ItemsGallery>
+
+        <PostoMappa v-if="mappa && browsed.posto"
+            :repo="browsed.repo"
+            :current-id="browsed.posto.id"
+            :ancestors="browsed.breadcrumbs.map(p => p.id)"
+            @close="mappa = false"></PostoMappa>
+        <PostoMappa v-if="pickDestinazione && browsed.posto"
+            mode="pick"
+            title="Sposta in…"
+            :repo="browsed.repo"
+            :current-id="browsed.posto.id"
+            :ancestors="browsed.breadcrumbs.map(p => p.id)"
+            @select="p => spostaInPosto(p.id)"
+            @close="pickDestinazione = false"></PostoMappa>
+
+        <ActionsFab v-model:open="actions" :disabled="freeze">
+            <button type="button" :disabled="freeze" @click="azione(iniziaModifica)">
+                <Heroicon icon="pencil"/> Modifica
+            </button>
+            <AddPhotosButton @upload="refreshThumbnail(); actions = false" :uuid="browsed.oggetto.id" :gallery="browsed.oggetto.immagini" :freeze="freeze"></AddPhotosButton>
+            <QrLauncher mode="one" :disabled="freeze" @decoded-one="(code) => spostaOggettoIn(code)">
+                <Heroicon icon="qr-code"></Heroicon> Sposta (QR)
             </QrLauncher>
-            <template #content>
-                <div>
-                    <PostoBreadcrumbs :posti="browsed.breadcrumbs.concat(browsed.posto)"></PostoBreadcrumbs>
-                </div>
-            </template>
-        </SlidingDrawer>
-        <SlidingDrawer>
-            <template #title>Oggetto</template>
-            <template #menubuttons>
-                <button @click="iniziaModifica()" type="button" :disabled="freeze">
-                    <Heroicon icon="pencil"/> Modifica
-                </button>
-                <button type="button" :disabled="freeze" @click="deleteOggetto()">
-                    <Heroicon icon="trash"></Heroicon> Elimina
-                </button>
-                <button v-for="schema in browse.currentRepo().checkout" type="button" :disabled="freeze" @click="iniziaCheckout(schema)">
-                    <Heroicon icon="archive-checkout"></Heroicon> {{ schema.nome }} 
-                </button>
-            </template>
-            <template #content>
-                <div>
-                    <form @submit.prevent="saveData()">
-                    <CardFormat class="oggetto-details">
-                        <template #header>
-                            <div class="card-header">
-                                <OggettoShort :oggetto="browsed.oggetto">
-                                    <template #nome v-if="browsed.oggetto.nome == ''">
-                                        <input type="text" :placeholder="`Oggetto ${browsed.oggetto.id.split('-')[0]}`" v-model="(form as OggettoObj).nome" :disabled="freeze"/>
-                                    </template>
-                                </OggettoShort>
-                                <div class="notimportant">ID: {{ browsed.oggetto.id }}</div>
-                                <span v-if="!editing && browsed.oggetto.nome == '' && form?.nome != ''">
-                                    <button type="submit" :disabled="freeze"><Heroicon icon="check"/> Salva </button>
-                                </span>
-                            </div>
-                        </template>
-                        <template #image>
-                        </template>
-                        <div class="oggetto-img">
-                            <ImageThumb @click="selectedImage = browsed.oggetto.thumbnail" class="mainthumb" :uuid="browsed.oggetto.id" :image="browsed.oggetto.thumbnail"></ImageThumb>
-                        </div>
-                        <SchedaOggettoView v-if="form?.scheda"
-                            :scheda="browsed.oggetto.scheda"
-                            :form="form?.scheda"
-                            :editable="false"
-                            :saving="freeze"
-                            :repo="browsed.repo"
-                            ></SchedaOggettoView>
-                    </CardFormat>
-                    </form>
-                </div>
-            </template>
-        </SlidingDrawer>
-        <SlidingDrawer>
-            <template #title>Galleria</template>
-            <AddPhotosButton @upload="refreshThumbnail()" :uuid="browsed.oggetto.id" :gallery="browsed.oggetto.immagini" :freeze="freeze"></AddPhotosButton>
-            <template #content>
-                <div>
-                    <ItemsGallery :items="browsed.oggetto.immagini.filter(
-                        item => item != browsed?.oggetto.thumbnail
-                    )">
-                        <template #item="{ item }">
-                            <div style="position: relative;" v-if="true">
-                                <ImageThumb @click="clickImage(item)" :uuid="`${uuid}`" :image="`${item}`" :class="{expanded: selectedImage == item}"></ImageThumb>
-                            </div>
-                        </template>
-                        <template #empty>
-                            <div>
-                                Questo oggetto non ha foto.
-                            </div>
-                            <AddPhotosButton @upload="refreshThumbnail()" :uuid="browsed.oggetto.id" :gallery="browsed.oggetto.immagini" :freeze="freeze"></AddPhotosButton>
-                        </template>
-                    </ItemsGallery>
-                </div>
-            </template>
-        </SlidingDrawer>
+            <button v-if="browsed.posto" type="button" :disabled="freeze" @click="azione(() => pickDestinazione = true)">
+                <Heroicon icon="map"/> Sposta (Mappa)
+            </button>
+            <button type="button" :disabled="freeze" @click="azione(deleteOggetto)">
+                <Heroicon icon="trash"></Heroicon> Elimina
+            </button>
+            <button v-for="schema in browse.currentRepo().checkout" :key="schema.id" type="button" :disabled="freeze" @click="azione(() => iniziaCheckout(schema))">
+                <Heroicon icon="archive-checkout"></Heroicon> {{ schema.nome }}
+            </button>
+        </ActionsFab>
         <PopupDialog @click="selectedImage = ''" v-if="selectedImage != ''">
             <ImageThumb :uuid="`${uuid}`" :image="`${selectedImage}`"" style="width: 100%;"></ImageThumb>
             <div class="img-buttons">
@@ -335,21 +354,42 @@ function saveCheckout() {
   position: relative;
 }
 
+.oggetto-page {
+    /* spazio per il pulsante azioni flottante */
+    padding-bottom: 88px;
+}
+.oggetto-title {
+    cursor: pointer;
+    padding: 8px 10px;
+    background-color: #ddd;
+    font-size: 1.2em;
+}
+.oggetto-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.oggetto-main > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+.oggetto-map-icon {
+    width: 1.3rem;
+    height: 1.3rem;
+    color: #555;
+    flex-shrink: 0;
+}
+.section-title {
+    font-size: 0.9rem;
+    font-weight: normal;
+    color: gray;
+    margin: 1rem 10px 0.5rem;
+}
 .oggetto-img {
     text-align: center;
 }
 .slot-grid {
     background-color: green;
-}
-.card-header {
-    margin: 5px;
-    display: flex;
-    flex-direction: column;
-    text-align: center;
-}
-    
-.card-title {
-    font-size: 1.4rem;
 }
 .oggetto-details {
     padding: 5px;

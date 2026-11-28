@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import type { PostoTreeNodeDto } from '@/models/browse-item';
+import type { PostoObj, PostoTreeNodeDto } from '@/models/browse-item';
 import Heroicon from './Heroicon.vue';
 
 interface Props {
   node: PostoTreeNodeDto,
   currentId: string,
   expanded: Set<string>,
+  mode?: 'navigate' | 'pick',
 }
-const props = defineProps<Props>();
+withDefaults(defineProps<Props>(), { mode: 'navigate' });
 
 const emit = defineEmits<{
   (e: 'toggle', id: string): void,
   (e: 'navigate', id: string): void,
+  (e: 'select', posto: PostoObj): void,
 }>();
 
 function nome(node: PostoTreeNodeDto): string {
@@ -27,7 +29,12 @@ function nome(node: PostoTreeNodeDto): string {
         <Heroicon :icon="expanded.has(node.posto.id) ? 'chevron-down' : 'chevron-right'" />
       </button>
       <span v-else class="tree-toggle-spacer"></span>
-      <RouterLink class="tree-link" :to="`/posto/${node.posto.id}`" @click="emit('navigate', node.posto.id)">
+      <button v-if="mode === 'pick'" type="button" class="tree-link tree-pick"
+        :disabled="node.posto.id === currentId"
+        @click="emit('select', node.posto)">
+        {{ nome(node) }}
+      </button>
+      <RouterLink v-else class="tree-link" :to="`/posto/${node.posto.id}`" @click="emit('navigate', node.posto.id)">
         {{ nome(node) }}
       </RouterLink>
       <span class="tree-count" :title="`${node.numeroOggetti} oggetti`">{{ node.numeroOggetti }}</span>
@@ -37,8 +44,10 @@ function nome(node: PostoTreeNodeDto): string {
         :node="child"
         :current-id="currentId"
         :expanded="expanded"
+        :mode="mode"
         @toggle="id => emit('toggle', id)"
-        @navigate="id => emit('navigate', id)" />
+        @navigate="id => emit('navigate', id)"
+        @select="p => emit('select', p)" />
     </ul>
   </li>
 </template>
@@ -80,6 +89,10 @@ function nome(node: PostoTreeNodeDto): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tree-pick {
+  text-align: left;
+  min-width: 0;
 }
 .tree-count {
   font-size: 0.8rem;

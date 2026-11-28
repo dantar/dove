@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PostoTreeNodeDto } from '@/models/browse-item';
+import type { PostoObj, PostoTreeNodeDto } from '@/models/browse-item';
 import { useBrowseData } from '@/stores/browse-data';
 import { onMounted, ref } from 'vue';
 import PopupDialog from './PopupDialog.vue';
@@ -10,11 +10,14 @@ interface Props {
   repo: string,
   currentId: string,
   ancestors: string[],
+  mode?: 'navigate' | 'pick',
+  title?: string,
 }
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { mode: 'navigate', title: 'Mappa' });
 
 const emit = defineEmits<{
   (e: 'close'): void,
+  (e: 'select', posto: PostoObj): void,
 }>();
 
 const browse = useBrowseData();
@@ -43,14 +46,16 @@ onMounted(async () => {
 </script>
 <template>
   <PopupDialog @close="emit('close')">
-    <div class="mappa-title"><Heroicon icon="map" /> Mappa</div>
+    <div class="mappa-title"><Heroicon icon="map" /> {{ title }}</div>
     <ul v-if="tree" class="mappa-tree">
       <PostoTreeNode
         :node="tree"
         :current-id="currentId"
         :expanded="expanded"
+        :mode="mode"
         @toggle="toggle"
-        @navigate="emit('close')" />
+        @navigate="emit('close')"
+        @select="p => emit('select', p)" />
     </ul>
     <div v-else-if="error" class="notimportant">Impossibile caricare la mappa</div>
     <div v-else>Loading...</div>
