@@ -2,7 +2,6 @@ import AboutView from '@/components/AboutView.vue'
 import CameraAdvanced from '@/components/CameraAdvanced.vue'
 import CameraSquare from '@/components/CameraSquare.vue'
 import HomeView from '@/components/HomeView.vue'
-import LoggedUser from '@/components/LoggedUser.vue'
 import OggettoDetails from '@/components/OggettoDetails.vue'
 import PostoDetails from '@/components/PostoDetails.vue'
 import PrintTemplate from '@/components/PrintTemplate.vue'
@@ -14,7 +13,6 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '', component: HomeView, props: true },
-    { path: '/user', component: LoggedUser, props: true },
     { path: '/search', component: SearchPage, props: true },
     { path: '/browse', component: PostoDetails, props: true },
     { path: '/about', component: AboutView },

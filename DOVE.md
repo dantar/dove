@@ -69,6 +69,7 @@ Production runs on the `dantar` host (SSH alias in `~/.ssh/config`) as compose p
 ### User-facing features
 
 - Login and active-repository selection from `src/stores/logged-user.ts` and `src/services/backend-auth.ts`.
+- App shell (`App.vue`): a sticky header with the menu button, the app name and the logged user's name. The main menu (`ActionsMenu.vue`, shared with the Azioni popup of `ActionsFab.vue`) is a single level: QR code search, advanced search, Archivio, label printing, repository switching (only for users with more than one repository; switching opens that repository's Archivio), and logout.
 - Location details (`PostoDetails.vue`): a compact header (`PostoTitle.vue`) with the ancestor path, followed by the location's items. Tapping the header opens the "Mappa" popup (`PostoMappa.vue`, `PostoTreeNode.vue`; also used in `pick` mode to choose a destination): the repository tree with expand/collapse toggles and per-location item counts, the current location highlighted and its ancestors expanded; tapping a node navigates to it. A floating pen+plus button (`ActionsFab.vue`) opens the actions popup: rename the location, add items by QR, or add a child location by QR (then navigates to it). `PostoHeader.vue` with inline renaming is still used by `SearchPage.vue`.
 - Object details (`OggettoDetails.vue`): a header with the location path (`PostoPath.vue`) and the item name (an inline name input for unnamed items), then the item card and its gallery. Tapping the header opens the Mappa with the item's location highlighted. The floating actions button offers edit, add photos (`AddPhotosButton.vue`/`CameraAdvanced.vue`), move by scanned location QR or by picking a location from the Mappa (`PostoMappa` in `pick` mode), delete, and one checkout per repository checkout schema. Image popup sets the cover or deletes a photo.
 - Five-second undo windows for object deletion and checkout: `undoable-actions.ts` and `UndoableActionsStack.vue`.
@@ -79,7 +80,7 @@ Production runs on the `dantar` host (SSH alias in `~/.ssh/config`) as compose p
 
 ### Routes
 
-`/`, `/user`, `/search`, `/posto/:uuid`, `/oggetto/:uuid`, `/qr/:uuid`, and `/print` are the useful routes. `/browse` incorrectly mounts a component that requires a UUID, while `/about`, `/camera`, and `/advanced` are placeholder/demo routes. Router-level guards are absent; `App.vue` conditionally shows the login view after its initial `/user` check.
+`/`, `/search`, `/posto/:uuid`, `/oggetto/:uuid`, `/qr/:uuid`, and `/print` are the useful routes. `/browse` incorrectly mounts a component that requires a UUID, while `/about`, `/camera`, and `/advanced` are placeholder/demo routes. Router-level guards are absent; `App.vue` conditionally shows the login view after its initial `/user` check.
 
 ### Current frontend gaps
 

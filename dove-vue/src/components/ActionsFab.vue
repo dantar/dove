@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Heroicon from './Heroicon.vue';
-import PopupDialog from './PopupDialog.vue';
+import ActionsMenu from './ActionsMenu.vue';
 
 interface Props {
   disabled?: boolean,
@@ -14,12 +14,9 @@ const open = defineModel<boolean>('open', { default: false });
     aria-label="Azioni" @click="open = true">
     <Heroicon icon="pencil-plus" />
   </button>
-  <PopupDialog v-if="open" @close="open = false">
-    <div class="actions-title">Azioni</div>
-    <div class="actions-list">
-      <slot></slot>
-    </div>
-  </PopupDialog>
+  <ActionsMenu v-if="open" title="Azioni" @close="open = false">
+    <slot></slot>
+  </ActionsMenu>
 </template>
 <style scoped>
 .actions-fab {
@@ -39,14 +36,6 @@ const open = defineModel<boolean>('open', { default: false });
 .actions-fab svg {
   width: 1.6rem;
   height: 1.6rem;
-}
-.actions-title {
-  font-size: 1.1rem;
-}
-.actions-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 @media print {
   .actions-fab {

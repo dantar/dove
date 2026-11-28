@@ -2,67 +2,132 @@
 import { ref } from 'vue';
 import Heroicon from './components/Heroicon.vue';
 import LoginForm from './components/LoginForm.vue';
-import PopupDialog from './components/PopupDialog.vue';
 import QrLauncher from './components/QrLauncher.vue';
+import ActionsMenu from './components/ActionsMenu.vue';
 import { useLoggedUser } from './stores/logged-user';
 import { useRouter } from 'vue-router'
-import LoggedUser from './components/LoggedUser.vue';
 import { useBrowseData } from './stores/browse-data';
 import { SchedaOggettoCampoStarsHandler } from './stores/schede-by-schema';
 import UndoableActionsStack from './components/UndoableActionsStack.vue';
+import type { RepoAccessObj } from './models/app-user';
 
 const loggedUser = useLoggedUser();
 const router = useRouter();
 
-const popupUser = ref(false);
-const popupCart = ref(false);
 const popupMain = ref(false);
 
 const browse = useBrowseData();
 
 console.log(SchedaOggettoCampoStarsHandler.KEY);
 
+function vai(path: string) {
+  popupMain.value = false;
+  router.push(path);
+}
 
+function cercaQr(uuid: string) {
+  popupMain.value = false;
+  router.replace(`/qr/${uuid}`);
+}
+
+function cambiaRepo(access: RepoAccessObj) {
+  browse.switchToRepo(access);
+  vai(`/posto/${access.root.id}`);
+}
+
+function nomeRepo(access: RepoAccessObj): string {
+  return access.root.nome || `Posto ${access.root.id.split('-')[0]}`;
+}
+
+async function logout() {
+  popupMain.value = false;
+  await loggedUser.logout();
+}
 
 </script>
 
 <template>
   <div v-if="loggedUser.user.username">
-    <div class="header">
-      <button @click="popupMain = true"><Heroicon icon="menu" />Menu</button>
-    </div>
+    <header class="app-header">
+      <button type="button" class="app-menu" aria-label="Menu" @click="popupMain = true"><Heroicon icon="menu" /></button>
+      <span class="app-name">Dove</span>
+      <span class="app-user"><Heroicon icon="user" /> {{ loggedUser.user.username }}</span>
+    </header>
     <main>
       <UndoableActionsStack></UndoableActionsStack>
       <RouterView />
-      <PopupDialog v-if="popupMain" @close="popupMain = false">
-        <QrLauncher v-if="browse.repo" mode="one" @decoded-one="(uuid) => router.replace(`/qr/${uuid}`)">
-          <Heroicon icon="qr-code-search" />
-          Cerca codice QR
+      <ActionsMenu v-if="popupMain" title="Menu" icon="menu" @close="popupMain = false">
+        <QrLauncher v-if="browse.repo" mode="one" @decoded-one="cercaQr">
+          <Heroicon icon="qr-code-search" /> Cerca codice QR
         </QrLauncher>
-        <RouterLink v-if="browse.repo" to="/search"><button><Heroicon icon="search" />Ricerca avanzata</button></RouterLink>
-        <button v-if="false" @click="popupCart = true"><Heroicon icon="cart" /></button>
-        <RouterLink v-if="browse.repo" :to="`/posto/${browse.repo}`"><button><Heroicon icon="archive-box" />Archivio</button></RouterLink>
-        <button @click="popupUser = true"><Heroicon icon="user" />Utente</button>
-      </PopupDialog>
-      <PopupDialog v-if="popupUser" @close="popupUser = false">
-        <LoggedUser></LoggedUser>
-      </PopupDialog>
-      <PopupDialog v-if="popupCart" @close="popupCart = false">
-        Per adesso non hai carrelli. Clicca per aggiungere un carrello.
-      </PopupDialog>
+        <button v-if="browse.repo" type="button" @click="vai('/search')">
+          <Heroicon icon="search" /> Ricerca avanzata
+        </button>
+        <button v-if="browse.repo" type="button" @click="vai(`/posto/${browse.repo}`)">
+          <Heroicon icon="archive-box" /> Archivio
+        </button>
+        <button type="button" @click="vai('/print')">
+          <Heroicon icon="printer" /> Stampa etichette
+        </button>
+        <template v-if="loggedUser.user.repos.length > 1">
+          <button v-for="access in loggedUser.user.repos" :key="access.root.id" type="button"
+            :class="{ 'repo-active': access.root.id == browse.repo }"
+            @click="cambiaRepo(access)">
+            <Heroicon :icon="access.root.id == browse.repo ? 'check' : 'archive-box'" /> {{ nomeRepo(access) }}
+          </button>
+        </template>
+        <button type="button" :disabled="loggedUser.loading" @click="logout()">
+          <Heroicon icon="logout" /> Logout
+        </button>
+      </ActionsMenu>
     </main>
   </div>
-  <div v-else="">
+  <div v-else>
     <LoginForm></LoginForm>
   </div>
 </template>
 
 <style scoped>
-.header {
-  text-align: right;
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background-color: white;
+  border-bottom: 1px solid #ccc;
+}
+.app-menu {
+  display: flex;
+  padding: 4px;
+}
+.app-name {
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+.app-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #555;
+}
+.app-user svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+}
+.repo-active {
+  font-weight: bold;
 }
 @media print {
-  .header {
+  .app-header {
     display: none;
   }
 }
