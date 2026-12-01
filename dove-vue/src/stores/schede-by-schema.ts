@@ -5,6 +5,8 @@ import SchedaOggettoCampoChipsView from '@/components/schemas/SchedaOggettoCampo
 import SchedaOggettoCampoStarsView from '@/components/schemas/SchedaOggettoCampoStarsView.vue';
 import SchedaOggettoCampoTextView from '@/components/schemas/SchedaOggettoCampoTextView.vue';
 import SchedaOggettoCampoTextSearch from '@/components/schemas/SchedaOggettoCampoTextSearch.vue';
+import SchedaOggettoCampoStringView from '@/components/schemas/SchedaOggettoCampoStringView.vue';
+import SchedaOggettoCampoStringSearch from '@/components/schemas/SchedaOggettoCampoStringSearch.vue';
 import SchedaOggettoCampoChipsSearch from '@/components/schemas/SchedaOggettoCampoChipsSearch.vue';
 import SchedaOggettoCampoStarsSearch from '@/components/schemas/SchedaOggettoCampoStarsSearch.vue';
 import SchedaOggettoCampoQuantityView from '@/components/schemas/SchedaOggettoCampoQuantityView.vue';
@@ -233,11 +235,53 @@ export class SchedaOggettoCampoTextHandler {
     }
 }
 
+// string (short, single-line text)
+
+export interface SchedaOggettoCampoString extends SchedaOggettoCampoBase {
+    tipo: 'string';
+    span: 0;
+}
+export interface SearchOggettoBySchemaCampoCriteriaString extends SearchOggettoBySchemaCampoCriteria {
+    text: string;
+    operator: 'equals' | 'contains';
+    case: boolean;
+}
+export interface SearchOggettoBySchemaCampoString extends SearchOggettoBySchemaCampo {
+    criteria: SearchOggettoBySchemaCampoCriteriaString;
+}
+export class SchedaOggettoCampoStringHandler {
+    static KEY = 'string';
+    static registration = SchedaBySchema.addHandler(this);
+    static owns(campo: SchedaOggettoCampo): boolean {
+        return campo.tipo == SchedaOggettoCampoStringHandler.KEY;
+    }
+    static digest(campo: SchedaOggettoCampo): SchedaOggettoCampoString {
+        return campo as SchedaOggettoCampoString;
+    }
+    static initScheda(scheda: SchedaBySchema, campo: SchedaOggettoCampoString): void {
+        scheda.values[campo.id] = '';
+    }
+    static initSearch(campo: SchedaOggettoCampoString): SearchOggettoBySchemaCampoCriteriaString {
+        return {
+            text: '',
+            case: false,
+            operator: 'contains',
+        };
+    }
+    static component(): Component {
+        return SchedaOggettoCampoStringView;
+    }
+    static searchComponent(): Component {
+        return SchedaOggettoCampoStringSearch;
+    }
+}
+
 // generals
 
 export type SchedaOggettoCampo =
     | SchedaOggettoCampoStars
     | SchedaOggettoCampoChips
     | SchedaOggettoCampoText
+    | SchedaOggettoCampoString
     | SchedaOggettoCampoQuantity
     ;

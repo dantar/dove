@@ -80,43 +80,47 @@ public class SearchService {
 		return cb.function("jsonb_path_match", Boolean.class, json, cb.literal(jsonpath)) ;
 	}
 	
+	/** Matches a plain string value: shared by the "text" (multi-line) and "string" (single-line) campo types. */
+	private static final SpecificationBuilder<Oggetto> TEXT_SPECIFICATION_BUILDER = new SpecificationBuilder<Oggetto>() {
+		@Data
+		static class SearchRequestFormCriteriaText {
+			static final String CONTAINS = "contains";
+			static final String EQUALS = "equals";
+			String text;
+			String operator;
+			@JsonProperty("case")
+			boolean matchCase;
+		}
+		@Override
+		@SneakyThrows({JsonProcessingException.class, IllegalArgumentException.class})
+		public Specification<Oggetto> toSpecification(SchemaWorker worker, SchemaCampoReader campo, SearchRequestFormCriteria criteria) {
+			log.info("Search by {} {}", campo.getTipo(), criteria);
+			ObjectMapper mapper = new ObjectMapper();
+			SearchRequestFormCriteriaText c = mapper.treeToValue(criteria.getCriteria(), SearchRequestFormCriteriaText.class);
+			return (oggetto, query, cb) -> {
+				Expression<String> dbValue = jsonbExtractPathText(cb, oggetto.get(SCHEDA), VALUES, campo.getId());
+				String searchedText = criteria.getCriteria().path("text").asText();
+				if (!c.isMatchCase()) {
+					dbValue = cb.lower(dbValue);
+					searchedText = searchedText.toLowerCase();
+				}
+				switch (c.getOperator()) {
+				case SearchRequestFormCriteriaText.CONTAINS: {
+					return cb.like(dbValue, "%" + searchedText + "%");
+				}
+				case SearchRequestFormCriteriaText.EQUALS: {
+					return cb.equal(dbValue, searchedText);
+				}
+				default:
+					throw new IllegalArgumentException("Unexpected value: " + c.getOperator());
+				}
+			};
+		}
+	};
+
 	protected static final SpecificationBuilderRegistry<Oggetto> SPECBUILDER = new SpecificationBuilderRegistry<Oggetto>()
-			.registerSpecificationBuilder("text", new SpecificationBuilder<Oggetto>() {
-				@Data
-				static class SearchRequestFormCriteriaText {
-					static final String CONTAINS = "contains";
-					static final String EQUALS = "equals";
-					String text;
-					String operator;
-					@JsonProperty("case")
-					boolean matchCase;
-				}
-				@Override
-				@SneakyThrows({JsonProcessingException.class, IllegalArgumentException.class})
-				public Specification<Oggetto> toSpecification(SchemaWorker worker, SchemaCampoReader campo, SearchRequestFormCriteria criteria) {
-					log.info("Search by TEXT {}", criteria);
-					ObjectMapper mapper = new ObjectMapper();
-					SearchRequestFormCriteriaText c = mapper.treeToValue(criteria.getCriteria(), SearchRequestFormCriteriaText.class);
-					return (oggetto, query, cb) -> {
-						Expression<String> dbValue = jsonbExtractPathText(cb, oggetto.get(SCHEDA), VALUES, campo.getId());
-						String searchedText = criteria.getCriteria().path("text").asText();
-						if (!c.isMatchCase()) {
-							dbValue = cb.lower(dbValue);
-							searchedText = searchedText.toLowerCase();
-						}
-						switch (c.getOperator()) {
-						case SearchRequestFormCriteriaText.CONTAINS: {
-							return cb.like(dbValue, "%" + searchedText + "%");
-						}
-						case SearchRequestFormCriteriaText.EQUALS: {
-							return cb.equal(dbValue, searchedText);
-						}
-						default:
-							throw new IllegalArgumentException("Unexpected value: " + c.getOperator());
-						}
-					};
-				}
-			})
+			.registerSpecificationBuilder("text", TEXT_SPECIFICATION_BUILDER)
+			.registerSpecificationBuilder("string", TEXT_SPECIFICATION_BUILDER)
 			.registerSpecificationBuilder("chips", new SpecificationBuilder<Oggetto>() {
 				@Data
 				static class SearchRequestFormCriteriaChips {

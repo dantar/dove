@@ -194,7 +194,7 @@ function saveCheckout() {
         const deleted = await browse.checkoutOggetto(b.oggetto.id, checkoutData.value as SchedaBySchema);
         freeze.value = false;
     });
-    undoable.text = `Checkout ${oggettoName(b.oggetto)}`;
+    undoable.text = `Consegna ${oggettoName(b.oggetto)}`;
     UndoableAction.start(undoable)
     .then((done: string) => {
         console.log(`Done: ${done}`);
@@ -276,22 +276,27 @@ function saveCheckout() {
             @close="pickDestinazione = false"></PostoMappa>
 
         <ActionsFab v-model:open="actions" :disabled="freeze">
-            <button type="button" :disabled="freeze" @click="azione(iniziaModifica)">
-                <Heroicon icon="pencil"/> Modifica
-            </button>
-            <AddPhotosButton @upload="refreshThumbnail(); actions = false" :uuid="browsed.oggetto.id" :gallery="browsed.oggetto.immagini" :freeze="freeze"></AddPhotosButton>
-            <QrLauncher mode="one" :disabled="freeze" @decoded-one="(code) => spostaOggettoIn(code)">
-                <Heroicon icon="qr-code"></Heroicon> Sposta (QR)
-            </QrLauncher>
-            <button v-if="browsed.posto" type="button" :disabled="freeze" @click="azione(() => pickDestinazione = true)">
-                <Heroicon icon="map"/> Sposta (Mappa)
-            </button>
-            <button type="button" :disabled="freeze" @click="azione(deleteOggetto)">
-                <Heroicon icon="trash"></Heroicon> Elimina
-            </button>
-            <button v-for="schema in browse.currentRepo().checkout" :key="schema.id" type="button" :disabled="freeze" @click="azione(() => iniziaCheckout(schema))">
-                <Heroicon icon="archive-checkout"></Heroicon> {{ schema.nome }}
-            </button>
+            <div class="actions-group">
+                <button type="button" :disabled="freeze" @click="azione(iniziaModifica)">
+                    <Heroicon icon="pencil"/> Modifica
+                </button>
+                <AddPhotosButton @upload="refreshThumbnail(); actions = false" :uuid="browsed.oggetto.id" :gallery="browsed.oggetto.immagini" :freeze="freeze"></AddPhotosButton>
+                <QrLauncher mode="one" :disabled="freeze" @decoded-one="(code) => spostaOggettoIn(code)">
+                    <Heroicon icon="qr-code"></Heroicon> Sposta (QR)
+                </QrLauncher>
+                <button v-if="browsed.posto" type="button" :disabled="freeze" @click="azione(() => pickDestinazione = true)">
+                    <Heroicon icon="map"/> Sposta (Mappa)
+                </button>
+                <button type="button" :disabled="freeze" @click="azione(deleteOggetto)">
+                    <Heroicon icon="trash"></Heroicon> Elimina
+                </button>
+            </div>
+            <div v-if="browse.currentRepo().checkout?.length" class="actions-group">
+                <div class="actions-group-title"><Heroicon icon="archive-checkout" /> Consegne</div>
+                <button v-for="schema in browse.currentRepo().checkout" :key="schema.id" type="button" :disabled="freeze" @click="azione(() => iniziaCheckout(schema))">
+                    <Heroicon icon="archive-checkout"></Heroicon> Consegna {{ schema.nome }}
+                </button>
+            </div>
         </ActionsFab>
         <PopupDialog @click="selectedImage = ''" v-if="selectedImage != ''">
             <ImageThumb :uuid="`${uuid}`" :image="`${selectedImage}`"" style="width: 100%;"></ImageThumb>
@@ -332,7 +337,7 @@ function saveCheckout() {
                 :schema="checkoutSchema"></SchedaBySchemaView>
             <div>
                 <button @click="saveCheckout()" :disabled="freeze">
-                    <Heroicon icon="archive-checkout" /> Checkout
+                    <Heroicon icon="archive-checkout" /> Consegna
                 </button>
             </div>
         </PopupDialog>
