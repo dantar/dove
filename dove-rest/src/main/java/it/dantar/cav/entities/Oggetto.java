@@ -42,6 +42,9 @@ public class Oggetto {
 	JsonNode scheda;
 	@Transient
 	List<String> immagini = new ArrayList<>();
+	/** ids of the logged user's active carts that contain this item */
+	@Transient
+	List<String> carrelli = new ArrayList<>();
 	@Column(name = "registrato", insertable = false, updatable = false)
 	private LocalDateTime registrato;
 	@Column(name = "modificato", insertable = false, updatable = false)

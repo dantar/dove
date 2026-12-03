@@ -23,6 +23,8 @@ export interface OggettoObj {
     repo: string;
     scheda: SchedaOggetto;
     immagini: string[];
+    /** id dei carrelli attivi dell'utente in cui l'oggetto è selezionato */
+    carrelli?: string[];
 }
 export function oggettoName(oggetto: OggettoObj): string {
     return oggetto.nome || `Oggetto ${oggetto.id.split('-')[0]}`

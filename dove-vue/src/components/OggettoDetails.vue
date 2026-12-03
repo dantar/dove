@@ -19,6 +19,7 @@ import { useRouter } from 'vue-router';
 import { UndoableAction, useUndoableActions } from '@/stores/undoable-actions';
 import type { TipoSchedaOggetto } from '@/stores/schede-by-schema';
 import SchedaBySchemaView from './SchedaBySchemaView.vue';
+import CarrelloToggle from './CarrelloToggle.vue';
 
 interface Props {
   uuid: string,
@@ -227,6 +228,7 @@ function saveCheckout() {
                     <Heroicon v-if="browsed.posto" class="oggetto-map-icon" icon="map" />
                 </form>
                 <div class="notimportant">ID: {{ browsed.oggetto.id }}</div>
+                <CarrelloToggle :oggetto="browsed.oggetto" />
             </div>
         </div>
 

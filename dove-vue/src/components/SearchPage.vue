@@ -6,6 +6,7 @@ import { ref } from 'vue';
 import ItemsGallery from './ItemsGallery.vue';
 import CardFormat from './CardFormat.vue';
 import OggettoShort from './OggettoShort.vue';
+import CarrelloToggle from './CarrelloToggle.vue';
 import { RouterLink } from 'vue-router';
 import ImageThumb from './ImageThumb.vue';
 import SchedaOggettoView from './SchedaOggettoView.vue';
@@ -121,6 +122,7 @@ function selectRepoSchema(repo: string, schema: string) {
                 <template #header>
                   <div class="oggetto-header">
                     <OggettoShort :oggetto="item"></OggettoShort>
+                    <CarrelloToggle :oggetto="item" />
                   </div>
                 </template>
                 <template #image>

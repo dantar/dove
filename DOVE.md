@@ -81,6 +81,7 @@ Production runs on the `dantar` host (SSH alias in `~/.ssh/config`) as compose p
 - App shell (`App.vue`): a sticky header with the menu button, the app name and the logged user's name. The main menu (`ActionsMenu.vue`, shared with the Azioni popup of `ActionsFab.vue`) is a single level in three labelled groups, each title preceded by an icon: Ricerca (QR code search, advanced search); Archivio, the user's repositories (always listed, the active one bold with a checked archive icon; clicking makes it the active repository and opens its Mappa fully expanded, with the current Posto highlighted; tapping a node navigates there); and Altro, with print labels and logout.
 - Location details (`PostoDetails.vue`): a compact header (`PostoTitle.vue`) with the ancestor path, followed by the location's items. An icon-only back button (`BackButton.vue`) at the left of the header opens the parent location; a repository root has none. Tapping the header opens the "Mappa" popup (`PostoMappa.vue`, `PostoTreeNode.vue`; also used in `pick` mode to choose a destination): the repository tree, where each node is a button with the location's identicon and item count; a square chevron toggle rotates 90° to expand or collapse, and leaves show a disabled dot toggle so siblings stay aligned; the repository root has no toggle and is always expanded, the current location highlighted and its ancestors expanded; tapping a node navigates to it. A floating pen+plus button (`ActionsFab.vue`) opens the actions popup: rename the location, add items by QR, or add a child location by QR (then navigates to it). `PostoHeader.vue` with inline renaming is still used by `SearchPage.vue`.
 - Object details (`OggettoDetails.vue`): a header with a back button to the item's location, the location path (`PostoPath.vue`) and the item name (an inline name input for unnamed items), then the item card and its gallery. Tapping the header opens the Mappa with the item's location highlighted. The floating actions button offers edit, add photos (`AddPhotosButton.vue`/`CameraAdvanced.vue`), move by scanned location QR or by picking a location from the Mappa (`PostoMappa` in `pick` mode), delete, and a separate "Consegne" group with one "Consegna <schema>" button per repository checkout schema. In the UI, checkout is called "consegna" (plural "consegne"). Image popup sets the cover or deletes a photo.
+- Carrelli (shared item carts, `stores/carrelli.ts`): a cart belongs to one repository and is shared by users through `carrello_utente`, where each member has their own `attivo`/`inattivo` state (the creator starts `attivo`, an added member `inattivo`). `CarrelliPage.vue` (`/carrelli`) lists the user's carts with `CarrelloSummary.vue` (identicon from the cart id, name, description, repository, item count, members with their state) and creates new ones. `CarrelloDetails.vue` (`/carrello/:uuid`) lists the selected items with who added each (shown when it is not the current user). Items deselected there stay listed, greyed out, and can be reselected until the page is left. Its actions popup offers Sposta (Mappa pick or QR) of every selected item, which keeps them selected, plus Attiva/Disattiva, Modifica, Aggiungi utente (users with access to the cart's repository) and Esci dal carrello (the last member leaving deletes the cart). For every cart the user has active in an item's repository, `CarrelloToggle.vue` adds a select/deselect button to that item in Posto contents, search results and Oggetto details. The main menu has a Carrelli group: "I miei carrelli", then one button per active cart with its identicon, name and item count. Opening the menu reloads the carts.
 - Five-second undo windows for object deletion and checkout: `undoable-actions.ts` and `UndoableActionsStack.vue`.
 - Repository-configured item forms with text (multi-line), string (single-line), chips, stars, and quantity field components; the frontend dynamically renders schema fields from the authenticated user's repository data.
 - Schema-driven search with infinite scrolling and a fixed page size of five: `SearchPage.vue` and `search-data.ts`.
@@ -89,7 +90,7 @@ Production runs on the `dantar` host (SSH alias in `~/.ssh/config`) as compose p
 
 ### Routes
 
-`/`, `/search`, `/posto/:uuid`, `/oggetto/:uuid`, `/qr/:uuid`, and `/print` are the useful routes. `/browse` incorrectly mounts a component that requires a UUID, while `/about`, `/camera`, and `/advanced` are placeholder/demo routes. Router-level guards are absent; `App.vue` conditionally shows the login view after its initial `/user` check.
+`/`, `/search`, `/posto/:uuid`, `/oggetto/:uuid`, `/qr/:uuid`, `/print`, `/carrelli`, and `/carrello/:uuid` are the useful routes. `/browse` incorrectly mounts a component that requires a UUID, while `/about`, `/camera`, and `/advanced` are placeholder/demo routes. Router-level guards are absent; `App.vue` conditionally shows the login view after its initial `/user` check.
 
 ### Current frontend gaps
 
@@ -136,9 +137,19 @@ All routes below require authentication unless noted otherwise.
 | `/any/{uuid}`, `/any/{uuid}/browse`, `/broker/{uuid}` | Lightweight QR ID resolution and mixed location/item lookup. |
 | `/schema/list` | Repository schemas. |
 | `/oggetto/list`, `/oggetto/{tipo}/list`, `/search/oggetto` | Item listings and paginated schema/JSONB search. The type-filter route currently returns all objects. |
+| `/carrello` | `GET` the logged user's carts (`CarrelloDto`: own `stato`, members with state, `numeroOggetti`); `POST` creates one in a repository the user can access. |
+| `/carrello/{id}` | `GET` the cart with its selected items (`CarrelloBrowseDto`; each item with the user who selected it); `POST` edits name/description. All `/carrello/{id}/**` routes return an error unless the logged user is a member. |
+| `/carrello/{id}/stato/{attivo\|inattivo}`, `/carrello/{id}/utente` | Set the user's own state; `DELETE` leaves the cart (the last member leaving deletes it). |
+| `/carrello/{id}/candidati`, `/carrello/{id}/utente/{idUtente}` | Users with access to the cart's repository who are not members; add one as `inattivo`. |
+| `/carrello/{id}/oggetto/{idOggetto}` | `PUT` selects (same repository only), `DELETE` deselects; both return the updated `CarrelloDto`. |
+| `/carrello/{id}/sposta/{idPosto}` | Moves every selected item to a Posto of the cart's repository; items stay selected. |
 | `/ordine/aperti`, `/ordine/{id}`, `/ordine/new/{client}`, `/ordine/{order}/{item}` | Open orders, order retrieval/creation, and item-order linking. No current Vue UI uses these routes. |
 
+Items returned by `/browse/posto`, `/browse/oggetto`, `/any/{uuid}/browse`, `/oggetto/{uuid}`, `/posto/{main}/codes` and `/search/oggetto` carry `carrelli`: the ids of the logged user's active carts that contain the item (`CarrelloService.annotaSelezioni`).
+
 ### Backend implementation cautions
+
+- Every error response reaches the client as 401: Spring Security does not permit the internal `/error` dispatch, so `ResponseStatusException` statuses (400/403/404) and 500s are all reported as 401. No frontend code reacts to 401, but clients cannot tell errors apart. Permitting `DispatcherType.ERROR` in `SecurityConfig` would fix it.
 
 - Login appears broken: `CustomAuthenticationProvider` advertises normal username/password-token support but only handles its custom MFA token; it is also manually constructed, so its autowired dependencies are not injected.
 - The default JWT HMAC secret is committed in application properties. Cookie security/SameSite is not explicit, CSRF is disabled despite cookie authentication, and default CORS `app.url` is empty.
@@ -150,6 +161,8 @@ All routes below require authentication unless noted otherwise.
 ## Database and Migrations
 
 ### Active schema
+
+`database/init/init-002.sql` creates `oggetto`, with its foreign key to `repo_schemi`, before `repo_schemi` exists, so a fresh volume fails to initialize (found on 2026-12-03 with a scratch PostgreSQL 18 container). Existing volumes are unaffected.
 
 `database/init/init-000.sql` enables `ltree` and creates an implicit `varchar` to `ltree` cast. `init-002.sql` creates the main schema, and `init-003.sql` adds an admin seed, a `Magazzino` root location, and example accessory/clothing schemas. PostgreSQL initialization runs only for a new data volume.
 
@@ -163,6 +176,9 @@ All routes below require authentication unless noted otherwise.
 | `cliente`, `utente_cliente` | Clients and users permitted to view their open orders. |
 | `ordine`, `oggetto_ordine` | Orders and the selected item per order relationship. |
 | `checkout` | Snapshots of checked-out items and form data. |
+| `carrello` | Cart: UUID id, repository (`repo_schemi`), name, optional description, timestamps. |
+| `carrello_utente` | Cart members (`utente.id`) with their own `stato` (`attivo`/`inattivo`). |
+| `carrello_oggetto` | Selected items of a cart and the `utente.id` who selected them (set to null if that account is deleted). Removing or checking out an item removes it from its carts; re-keying an item follows it. |
 | `token_blacklist` | Persisted JWT invalidation records, currently not used during logout. |
 
 Relationships are primarily ID columns and service/repository queries rather than JPA associations. `oggetto.repo` references `repo_schemi`; location hierarchy is calculated by `ltree`, not a parent-ID column.
@@ -174,6 +190,8 @@ Relationships are primarily ID columns and service/repository queries rather tha
 - The latter migration creates `trigger_checkout_modificato` on `oggetto`, not `checkout`; its name and target indicate a likely migration defect. It also relies on the prior migration's `aggiorna_modificato()` function.
 - `V202611281500__tipo-attrezzatura-accessorio.sql` sets the Attrezzatura/Accessorio `tipo` chip trees on the production Magazzino repo.
 - `V202612011200__magazzino-consegne.sql` sets the production Magazzino checkout schemas: Associazione (`nome` chips, `note` text) and Utente (`cognome`, `nome`, `codice-fiscale` strings, `note` text).
+
+- `V202612031200__carrelli.sql` adds the `carrello`, `carrello_utente` and `carrello_oggetto` tables.
 
 `sql/` contains historical dumps and manual setup scripts. Do not use it as the source of truth for a new deployment; use `database/init/` plus Flyway.
 
@@ -234,3 +252,5 @@ Database credentials and an initial admin password are presently embedded in dep
 When adding future session notes, record the date, branch/commit, what changed, verification performed, and any intentionally deferred concern. Keep confirmed project behavior in the sections above rather than duplicating it here.
 
 - 2026-10-29 (main, after 87f8b7a): production moved to the new `dantar` server at `/opt/web/dove`, using a `proxy`-network layout. `scripts/deploy-dove.sh`, `deploy/docker-compose.yml`, `deploy/swag/`, and `deploy/export-ports.sh` were updated to match the live server (verified by diffing the compose file and by an rsync dry run). Production had only `V202605091519` applied; the next deploy applies `V202605191922__repo-checkout.sql` for the first time — dump the database first.
+- 2026-12-01 (mobile-frontend, uncommitted changes on top of 8bda5a7): deployed the Consegne UI and the `string` field type. Flyway applied `V202612011200__magazzino-consegne.sql`, so production is now at v202612011200. Verified: the Flyway log and `flyway_schema_history` show the migration applied, the Magazzino repo has the Associazione and Utente checkout schemas, the backend is healthy and the frontend returns 200. Not verified: an in-app consegna. Backup taken first: `/opt/web/dove/database/dbdump/pre-consegne-20261201-194709.dump`.
+- 2026-12-03 (main, uncommitted, on top of b8bead9): added Carrelli (shared carts with the Sposta action): migration `V202612031200__carrelli.sql`, `Carrello*` entities/DAOs, `CarrelloService`/`CarrelloController`, the `carrelli` field on returned items, and the Vue cart pages, store, toggles and menu group. Verified on a scratch PostgreSQL 18 container (init scripts applied by hand, then every migration): the migration applies, the backend starts (JPQL validated), and a curl run with two members and one outsider covered create, select/deselect, annotations in Posto/Oggetto/search responses, who-added, candidates/add member, activation, Sposta (other-repo destinations refused), edit, item deletion cascading out of the cart, and leaving down to cart deletion. `mvn clean package`, `npm run type-check` and `npm run build` pass. `npm run lint` still reports 9 errors, all from code that predates this change. Not verified: the UI in a browser, or the migration against a production dump. Not deployed.

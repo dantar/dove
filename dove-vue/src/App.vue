@@ -12,6 +12,9 @@ import UndoableActionsStack from './components/UndoableActionsStack.vue';
 import type { RepoAccessObj } from './models/app-user';
 import PwaUpdatePrompt from './components/PwaUpdatePrompt.vue';
 import PostoMappa from './components/PostoMappa.vue';
+import DicebearIdenticon from './components/DicebearIdenticon.vue';
+import { useCarrelli } from './stores/carrelli';
+import { carrelloName } from './models/carrello';
 
 const loggedUser = useLoggedUser();
 const router = useRouter();
@@ -25,6 +28,13 @@ const currentPostoId = computed(() =>
   route.path.startsWith('/posto/') ? String(route.params.uuid) : '');
 
 const browse = useBrowseData();
+const carrelli = useCarrelli();
+
+function apriMenu() {
+  popupMain.value = true;
+  // aggiorna i carrelli attivi e i conteggi, che altri utenti possono aver cambiato
+  carrelli.load().catch(e => console.log(e));
+}
 
 console.log(SchedaOggettoCampoStarsHandler.KEY);
 
@@ -58,7 +68,7 @@ async function logout() {
 <template>
   <div v-if="loggedUser.user.username">
     <header class="app-header">
-      <button type="button" class="app-menu" aria-label="Menu" @click="popupMain = true"><Heroicon icon="menu" /></button>
+      <button type="button" class="app-menu" aria-label="Menu" @click="apriMenu()"><Heroicon icon="menu" /></button>
       <span class="app-name">Dove</span>
       <span class="app-user"><Heroicon icon="user" /> {{ loggedUser.user.username }}</span>
     </header>
@@ -81,6 +91,18 @@ async function logout() {
             :class="{ 'repo-active': access.root.id == browse.repo }"
             @click="cambiaRepo(access)">
             <Heroicon :icon="access.root.id == browse.repo ? 'archive-box-check' : 'archive-box'" /> {{ nomeRepo(access) }}
+          </button>
+        </div>
+        <div class="actions-group">
+          <div class="actions-group-title"><Heroicon icon="cart" /> Carrelli</div>
+          <button type="button" @click="vai('/carrelli')">
+            <Heroicon icon="cart" /> I miei carrelli
+          </button>
+          <button v-for="carrello in carrelli.attivi" :key="carrello.id" type="button"
+            class="carrello-menu" @click="vai(`/carrello/${carrello.id}`)">
+            <DicebearIdenticon :uuid="carrello.id" />
+            <span class="carrello-menu-nome">{{ carrelloName(carrello) }}</span>
+            <span class="carrello-menu-count" :title="`${carrello.numeroOggetti} oggetti selezionati`">{{ carrello.numeroOggetti }}</span>
           </button>
         </div>
         <div class="actions-group">
@@ -146,6 +168,33 @@ async function logout() {
 }
 .repo-active {
   font-weight: bold;
+}
+.carrello-menu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.carrello-menu .identicon {
+  width: 1.3rem;
+  height: 1.3rem;
+  flex-shrink: 0;
+}
+.carrello-menu-nome {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carrello-menu-count {
+  min-width: 1.5rem;
+  padding: 0 6px;
+  border-radius: 10px;
+  background-color: #1f4e79;
+  color: white;
+  font-size: 0.8rem;
+  text-align: center;
 }
 @media print {
   .app-header {

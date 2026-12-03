@@ -14,6 +14,7 @@ import PostoTitle from './PostoTitle.vue';
 import PostoMappa from './PostoMappa.vue';
 import ActionsFab from './ActionsFab.vue';
 import PopupDialog from './PopupDialog.vue';
+import CarrelloToggle from './CarrelloToggle.vue';
 
 interface Props {
   uuid: string,
@@ -102,6 +103,7 @@ async function saveData() {
             <template #header>
               <div class="oggetto-header">
                 <OggettoShort :oggetto="item"></OggettoShort>
+                <CarrelloToggle :oggetto="item" />
               </div>
             </template>
             <template #image>

@@ -37,6 +37,7 @@ public class IngressoController {
 	private final PicturesService pictureService;
 	private final CheckoutDao checkoutDao;
 	private final ObjectMapper mapper;
+	private final CarrelloService carrelloService;
 		
 	@GetMapping("/posto/{uuid}")
 	public Posto getPosto(@PathVariable("uuid") String uuid) {
@@ -145,6 +146,7 @@ public class IngressoController {
 		List<Oggetto> result = new ArrayList<>();
 		result.addAll(oggettiEsistenti);
 		result.addAll(oggettiNuovi);
+		carrelloService.annotaSelezioni(result);
 		return result;
 	}
 
@@ -168,6 +170,7 @@ public class IngressoController {
 		Optional<Oggetto> found = oggettoDao.findById(uuid);
 		if (found.isPresent()) {
 			this.pictureService.caricaImmagini(found.get());
+			carrelloService.annotaSelezioni(found.get());
 		}
 		return found.get();
 	}

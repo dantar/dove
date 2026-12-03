@@ -25,6 +25,7 @@ public class SearchController {
 	private EntityManager em;
 	private final OggettoDao oggettoDao;
 	private final SearchService searchService;
+	private final CarrelloService carrelloService;
 
 	@SuppressWarnings("unchecked")
 	@GetMapping("/oggetto/{tipo}/list")
@@ -48,7 +49,9 @@ public class SearchController {
 	
 	@PostMapping("/search/oggetto")
 	public Page<Oggetto> search(@RequestBody SearchRequestForm search) {
-		return this.searchService.search(search);
+		Page<Oggetto> page = this.searchService.search(search);
+		carrelloService.annotaSelezioni(page.getContent());
+		return page;
 	}	
 	
 }

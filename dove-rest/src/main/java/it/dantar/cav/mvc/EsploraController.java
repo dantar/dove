@@ -1,5 +1,6 @@
 package it.dantar.cav.mvc;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +25,8 @@ public class EsploraController {
 	private OggettoDao oggettoDao; 
 	@Autowired
 	private PicturesService picturesService;
+	@Autowired
+	private CarrelloService carrelloService;
 
 	@GetMapping("/browse/root")
 	public PostoBrowseDto browseRoot() {
@@ -47,11 +50,13 @@ public class EsploraController {
 	}
 
 	private PostoBrowseDto browsePosto(Posto posto) {
+		List<Oggetto> oggetti = oggettoDao.findByIdPosto(posto.getId());
+		carrelloService.annotaSelezioni(oggetti);
 		return new PostoBrowseDto(
 				posto.getRepo(),
 				postoDao.findPostoBreadcrumbs(posto.getId()),
 				posto, 
-				oggettoDao.findByIdPosto(posto.getId()),
+				oggetti,
 				postoDao.findByPercorso(
 						posto.getPercorso() == null ? 
 								posto.getPathId() 
@@ -87,6 +92,7 @@ public class EsploraController {
 
 	private OggettoBrowseDto browseOggetto(Oggetto oggetto) {
 		this.picturesService.caricaImmagini(oggetto);
+		carrelloService.annotaSelezioni(oggetto);
 		Optional<Posto> postoOpt = postoDao.findById(oggetto.getIdPosto());
 		return new OggettoBrowseDto(
 				postoOpt.map(posto -> posto.getRepo()).orElse(null),

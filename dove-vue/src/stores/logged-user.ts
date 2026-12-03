@@ -4,6 +4,7 @@ import { AppUserDto } from '@/models/app-user'
 import { useBackendConfig } from './backend-config'
 import axios from 'axios'
 import { useBrowseData } from './browse-data'
+import { useCarrelli } from './carrelli'
 
 export const useLoggedUser = defineStore('loggedUser', () => {
   const backend = useBackendConfig();
@@ -23,6 +24,7 @@ export const useLoggedUser = defineStore('loggedUser', () => {
     .post(`${backend.backend}/logout`, null)
     .then(response => {
       user.value = new AppUserDto();
+      useCarrelli().reset();
       loading.value = false;
     })
     .catch(() => {
@@ -35,6 +37,9 @@ export const useLoggedUser = defineStore('loggedUser', () => {
     const first = user.value.repos[0];
     if (first) {
       browse.switchToRepo(first);
+    }
+    if (user.value.username) {
+      useCarrelli().load().catch(e => console.log(e));
     }
   }
   return { user, loading, logout, digestResponseData }

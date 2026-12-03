@@ -15,16 +15,19 @@ export class RepoAccessObj {
 export class AppUserDto {
 
     constructor() {
+        this.id = '';
         this.username = '';
         this.authorities = [];
         this.repos = [];
     }
+    id: string;
     username: string;
     authorities: string[];
     repos: RepoAccessObj[];
 
     public static digestResponseData(data: any): AppUserDto {
         const result = new AppUserDto();
+        result.id = data.utente?.id ?? '';
         result.username = data.username;
         result.authorities = data.authorities.map((a:any) => a.authority);
         result.repos = data.repos.map((r:any) => new RepoAccessObj(
