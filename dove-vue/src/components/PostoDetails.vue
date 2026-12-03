@@ -26,6 +26,8 @@ const router = useRouter();
 
 const browsed = ref<PostoBrowseDto>();
 const mappa = ref(false);
+const pickDestinazione = ref(false);
+const messaggio = ref('');
 const actions = ref(false);
 const editing = ref(false);
 const freeze = ref(false);
@@ -33,6 +35,8 @@ const form = ref<PostoObj>();
 
 async function loadPosto(uuid: string) {
   mappa.value = false;
+  pickDestinazione.value = false;
+  messaggio.value = '';
   actions.value = false;
   editing.value = false;
   browsed.value = await browse.browsePostoDetails(uuid);
@@ -88,10 +92,65 @@ async function saveData() {
   }
 }
 
+function nomePosto(posto: PostoObj): string {
+  return posto.nome || `Posto ${posto.id.split('-')[0]}`;
+}
+
+function azione(f: () => void) {
+  actions.value = false;
+  f();
+}
+
+// la destinazione è il posto stesso o sta nel suo sottoalbero?
+function dentroSottoalbero(posto: PostoObj, dest: PostoObj): boolean {
+  const own = posto.percorso ? `${posto.percorso}.${posto.pathId}` : posto.pathId;
+  return dest.id === posto.id || dest.percorso === own || (dest.percorso ?? '').startsWith(`${own}.`);
+}
+
+async function spostaIn(dest: PostoObj) {
+  const b = browsed.value as PostoBrowseDto;
+  pickDestinazione.value = false;
+  actions.value = false;
+  freeze.value = true;
+  try {
+    browsed.value = await browse.spostaPosto(b.posto.id, dest.id);
+    messaggio.value = `Posto spostato in ${nomePosto(dest)}`;
+  } catch (e) {
+    console.log(e);
+    messaggio.value = 'Spostamento non riuscito';
+  } finally {
+    freeze.value = false;
+  }
+}
+
+async function spostaConQr(code: string) {
+  const b = browsed.value as PostoBrowseDto;
+  freeze.value = true;
+  try {
+    const destination = await browse.getAnyObj(code);
+    if (!destination.posto || destination.oggetto) {
+      actions.value = false;
+      messaggio.value = 'Il codice non è un posto';
+    } else if (dentroSottoalbero(b.posto, destination.posto)) {
+      actions.value = false;
+      messaggio.value = 'Un posto non si può spostare dentro sé stesso';
+    } else {
+      await spostaIn(destination.posto);
+    }
+  } catch (e) {
+    console.log(e);
+    actions.value = false;
+    messaggio.value = 'Spostamento non riuscito';
+  } finally {
+    freeze.value = false;
+  }
+}
+
 </script>
 <template>
   <div v-if="browsed && browsed.posto" class="posto-details">
     <PostoTitle :posto="browsed.posto" :breadcrumbs="browsed.breadcrumbs" :parent="browsed.breadcrumbs[browsed.breadcrumbs.length - 1]" @click="mappa = true"></PostoTitle>
+    <div v-if="messaggio" class="messaggio" @click="messaggio = ''">{{ messaggio }}</div>
 
     <h3 class="section-title">
       Oggetti <template v-if="browsed.oggetti.length > 0">(x{{ browsed.oggetti.length }})</template>
@@ -131,17 +190,41 @@ async function saveData() {
       :current-id="browsed.posto.id"
       :ancestors="browsed.breadcrumbs.map(p => p.id)"
       @close="mappa = false"></PostoMappa>
+    <PostoMappa v-if="pickDestinazione"
+      mode="pick"
+      title="Sposta in…"
+      :repo="browsed.repo"
+      :current-id="browsed.posto.id"
+      :exclude-subtree="browsed.posto.id"
+      :ancestors="browsed.breadcrumbs.map(p => p.id)"
+      @select="p => spostaIn(p)"
+      @close="pickDestinazione = false"></PostoMappa>
 
     <ActionsFab v-model:open="actions" :disabled="freeze">
-      <button type="button" :disabled="freeze" @click="iniziaModifica()">
-        <Heroicon icon="pencil" /> Modifica posto
-      </button>
-      <QrLauncher mode="many" :disabled="freeze" @decoded-many="codes => addOggetto(codes)">
-        <Heroicon icon="qr-code-add" /> Aggiungi oggetti
-      </QrLauncher>
-      <QrLauncher mode="one" :disabled="freeze" @decoded-one="code => addPosto(code)">
-        <Heroicon icon="qr-code-add" /> Aggiungi posto
-      </QrLauncher>
+      <div class="actions-group">
+        <div class="actions-group-title"><Heroicon icon="archive" /> Oggetto</div>
+        <QrLauncher mode="many" :disabled="freeze" @decoded-many="codes => addOggetto(codes)">
+          <Heroicon icon="qr-code-add" /> Aggiungi oggetti
+        </QrLauncher>
+      </div>
+      <div class="actions-group">
+        <div class="actions-group-title"><Heroicon icon="home" /> Posto</div>
+        <button type="button" :disabled="freeze" @click="iniziaModifica()">
+          <Heroicon icon="pencil" /> Modifica posto
+        </button>
+        <QrLauncher mode="one" :disabled="freeze" @decoded-one="code => addPosto(code)">
+          <Heroicon icon="qr-code-add" /> Aggiungi posto
+        </QrLauncher>
+      </div>
+      <div v-if="browsed.breadcrumbs.length > 0" class="actions-group">
+        <div class="actions-group-title"><Heroicon icon="arrow-path" /> Sposta</div>
+        <button type="button" :disabled="freeze" @click="azione(() => pickDestinazione = true)">
+          <Heroicon icon="map" /> Sposta (Mappa)
+        </button>
+        <QrLauncher mode="one" :disabled="freeze" @decoded-one="code => spostaConQr(code)">
+          <Heroicon icon="qr-code" /> Sposta (QR)
+        </QrLauncher>
+      </div>
     </ActionsFab>
 
     <PopupDialog v-if="editing && form" @close="annullaModifica()">
@@ -163,6 +246,13 @@ async function saveData() {
 .posto-details {
   /* spazio per il pulsante azioni flottante */
   padding-bottom: 88px;
+}
+.messaggio {
+  margin: 8px 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background-color: #e6f0f8;
+  cursor: pointer;
 }
 .section-title {
   font-size: 0.9rem;

@@ -29,6 +29,11 @@ public class Posto {
 		return Optional.ofNullable(this.getId()).map(i -> i.replace("-", "_")).orElse(null);
 	}
 	
+	/** Percorso completo del posto, cioè il percorso dei suoi figli diretti. Non è un getter: non va nel JSON. */
+	public String ownPath() {
+		return percorso == null ? getPathId() : String.format("%s.%s", percorso, getPathId());
+	}
+
 	@Transient
 	public String getRepo() {
 		return Optional

@@ -13,6 +13,8 @@ interface Props {
   mode?: 'navigate' | 'pick',
   title?: string,
   expandAll?: boolean,
+  // in pick mode: id del posto da spostare; lui, il suo sottoalbero e il genitore attuale non sono selezionabili
+  excludeSubtree?: string,
 }
 const props = withDefaults(defineProps<Props>(), {
   ancestors: () => [],
@@ -30,6 +32,25 @@ const browse = useBrowseData();
 const tree = ref<PostoTreeNodeDto>();
 const error = ref(false);
 const expanded = ref(new Set<string>(props.ancestors));
+const disabled = ref(new Set<string>());
+
+function subtreeIds(node: PostoTreeNodeDto): string[] {
+  return [node.posto.id, ...node.posti.flatMap(subtreeIds)];
+}
+
+// id dei posti non selezionabili quando si sposta il posto `id`
+function excludedIds(node: PostoTreeNodeDto, id: string): string[] {
+  for (const child of node.posti) {
+    if (child.posto.id === id) {
+      return [node.posto.id, ...subtreeIds(child)];
+    }
+    const found = excludedIds(child, id);
+    if (found.length > 0) {
+      return found;
+    }
+  }
+  return [];
+}
 
 function idsWithChildren(node: PostoTreeNodeDto): string[] {
   return node.posti.length === 0
@@ -53,6 +74,9 @@ onMounted(async () => {
     if (props.expandAll) {
       expanded.value = new Set(idsWithChildren(loaded));
     }
+    if (props.excludeSubtree) {
+      disabled.value = new Set(excludedIds(loaded, props.excludeSubtree));
+    }
     tree.value = loaded;
   } catch (e) {
     console.log(e);
@@ -69,6 +93,7 @@ onMounted(async () => {
         :current-id="currentId"
         :expanded="expanded"
         :mode="mode"
+        :disabled-ids="disabled"
         root
         @toggle="toggle"
         @navigate="emit('close')"

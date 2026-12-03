@@ -4,10 +4,13 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import it.dantar.cav.entities.Oggetto;
 import it.dantar.cav.entities.OggettoDao;
@@ -57,11 +60,31 @@ public class EsploraController {
 				postoDao.findPostoBreadcrumbs(posto.getId()),
 				posto, 
 				oggetti,
-				postoDao.findByPercorso(
-						posto.getPercorso() == null ? 
-								posto.getPathId() 
-								: String.format("%s.%s", posto.getPercorso(), posto.getPathId())
-						));
+				postoDao.findByPercorso(posto.ownPath()));
+	}
+
+	@PostMapping("/posto/{id}/sposta/{idDest}")
+	@Transactional
+	public PostoBrowseDto spostaPosto(@PathVariable String id, @PathVariable String idDest) {
+		Posto posto = postoDao.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "posto non trovato"));
+		Posto dest = postoDao.findById(idDest)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "destinazione non trovata"));
+		if (posto.getPercorso() == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "la radice dell'archivio non si sposta");
+		}
+		if (!posto.getRepo().equals(dest.getRepo())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "destinazione in un altro archivio");
+		}
+		String ownPath = posto.ownPath();
+		if (dest.getId().equals(posto.getId())
+				|| ownPath.equals(dest.getPercorso())
+				|| (dest.getPercorso() != null && dest.getPercorso().startsWith(ownPath + "."))) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "destinazione dentro il posto da spostare");
+		}
+		int oldLen = posto.getPercorso().split("\\.").length;
+		postoDao.spostaSottoalbero(posto.getId(), ownPath, oldLen, dest.ownPath());
+		return browsePosto(id);
 	}
 
 	@PostMapping("/browse/posto/{uuid}/add/{item}")

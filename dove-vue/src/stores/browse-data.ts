@@ -127,6 +127,13 @@ export const useBrowseData = defineStore('browseData', () => {
     return o.data;
   }
 
+  async function spostaPosto(id: string, idDest: string): Promise<PostoBrowseDto> {
+    const config = useBackendConfig();
+    const o = await axios
+    .post<PostoBrowseDto>(`${config.backend}/posto/${id}/sposta/${idDest}`);
+    return o.data;
+  }
+
   async function updateOggetto(oggetto: OggettoObj): Promise<OggettoObj> {
     const config = useBackendConfig();
     const o = await axios
@@ -163,7 +170,7 @@ export const useBrowseData = defineStore('browseData', () => {
   }
 
   return { repo, current, goToRoot, goToPosto, 
-    addRoot, addPosto, updatePosto, deleteOggetto, 
+    addRoot, addPosto, updatePosto, spostaPosto, deleteOggetto, 
     addOggetto, updateOggetto, addCodes, checkoutOggetto,
     uploadGallery, fetchOggettoDetails, fetchPostoDetails,
     browseOggettoDetails, browsePostoDetails, fetchRepoTree,

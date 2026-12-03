@@ -112,7 +112,7 @@ public class IngressoController {
 	public Posto nuovoBranch(@PathVariable String main, @PathVariable String branch) {
 		Posto posto = createPosto(branch);
 		Posto mainPosto = postoDao.findById(main).orElseThrow(IllegalArgumentException::new);
-		posto.setPercorso(mainPosto.getPercorso() == null ? mainPosto.getPathId() : String.format("%s.%s", mainPosto.getPercorso(), mainPosto.getPathId()));
+		posto.setPercorso(mainPosto.ownPath());
 		postoDao.save(posto);
 		return posto;
 	}

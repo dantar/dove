@@ -10,6 +10,8 @@ interface Props {
   mode?: 'navigate' | 'pick',
   // radice del repo: niente toggle, sempre espansa
   root?: boolean,
+  // in pick mode: posti non selezionabili come destinazione
+  disabledIds?: Set<string>,
 }
 withDefaults(defineProps<Props>(), { mode: 'navigate', root: false });
 
@@ -39,7 +41,7 @@ function nome(node: PostoTreeNodeDto): string {
       </template>
 
       <button v-if="mode === 'pick'" type="button" class="tree-link"
-        :disabled="node.posto.id === currentId"
+        :disabled="node.posto.id === currentId || !!disabledIds?.has(node.posto.id)"
         @click="emit('select', node.posto)">
         <ImageThumb :uuid="node.posto.id" :image="''"></ImageThumb>
         <span class="tree-name">{{ nome(node) }}</span>
@@ -59,6 +61,7 @@ function nome(node: PostoTreeNodeDto): string {
         :current-id="currentId"
         :expanded="expanded"
         :mode="mode"
+        :disabled-ids="disabledIds"
         @toggle="id => emit('toggle', id)"
         @navigate="id => emit('navigate', id)"
         @select="p => emit('select', p)" />
@@ -120,6 +123,10 @@ function nome(node: PostoTreeNodeDto): string {
   gap: 6px;
   text-align: left;
   font-weight: inherit;
+}
+.tree-link:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .tree-link :deep(.identicon),
 .tree-link :deep(.imagethumb) {
