@@ -43,7 +43,7 @@ async function toggle(carrello: CarrelloObj) {
       :aria-pressed="carrelli.isSelezionato(carrello, oggetto)"
       @click.prevent.stop="toggle(carrello)">
       <DicebearIdenticon :uuid="carrello.id" />
-      <Heroicon :icon="carrelli.isSelezionato(carrello, oggetto) ? 'checked' : 'unchecked'" />
+      <Heroicon :icon="carrelli.isSelezionato(carrello, oggetto) ? 'cart-check' : 'cart'" />
       <span class="carrello-toggle-name">{{ carrelloName(carrello) }}</span>
     </button>
   </div>

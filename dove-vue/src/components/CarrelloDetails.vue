@@ -269,7 +269,7 @@ async function esci() {
                   :aria-pressed="selezionati.has(item.oggetto.id)"
                   :title="selezionati.has(item.oggetto.id) ? `Togli da ${carrelloName(carrello)}` : `Riseleziona in ${carrelloName(carrello)}`"
                   @click.prevent.stop="toggleOggetto(item)">
-                  <Heroicon :icon="selezionati.has(item.oggetto.id) ? 'checked' : 'unchecked'" />
+                  <Heroicon :icon="selezionati.has(item.oggetto.id) ? 'cart-check' : 'cart'" />
                   {{ selezionati.has(item.oggetto.id) ? 'Selezionato' : 'Deselezionato' }}
                 </button>
                 <div v-if="selezionati.has(item.oggetto.id) && aggiuntoDa(item)" class="aggiunto-da notimportant">
