@@ -80,43 +80,74 @@ public class SearchService {
 		return cb.function("jsonb_path_match", Boolean.class, json, cb.literal(jsonpath)) ;
 	}
 	
+	/** Literal string for a SQL/JSON path expression: double-quoted, with backslash and quote escaped. */
+	static String jsonPathString(String value) {
+		return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+	}
+
+	@Data
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	static class SearchRequestFormCriteriaText {
+		static final String CONTAINS = "contains";
+		static final String EQUALS = "equals";
+		String text;
+		String operator;
+		@JsonProperty("case")
+		boolean matchCase;
+	}
+
+	/** Escapes the LIKE wildcards (and the escape char itself) so the text is matched literally. */
+	static String escapeLike(String text) {
+		return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+	}
+
+	/** contains/equals on a text expression; lower-cased on both sides unless matchCase. */
+	static Predicate textPredicate(CriteriaBuilder cb, Expression<String> dbValue, SearchRequestFormCriteriaText c) {
+		String searchedText = Optional.ofNullable(c.getText()).orElse("");
+		if (!c.isMatchCase()) {
+			dbValue = cb.lower(dbValue);
+			searchedText = searchedText.toLowerCase();
+		}
+		String operator = Optional.ofNullable(c.getOperator()).orElse(SearchRequestFormCriteriaText.CONTAINS);
+		switch (operator) {
+		case SearchRequestFormCriteriaText.CONTAINS:
+			return cb.like(dbValue, "%" + escapeLike(searchedText) + "%", '\\');
+		case SearchRequestFormCriteriaText.EQUALS:
+			return cb.equal(dbValue, searchedText);
+		default:
+			throw new IllegalArgumentException("Unexpected value: " + operator);
+		}
+	}
+
+	@SneakyThrows(JsonProcessingException.class)
+	static SearchRequestFormCriteriaText readTextCriteria(JsonNode criteria) {
+		return new ObjectMapper().treeToValue(criteria, SearchRequestFormCriteriaText.class);
+	}
+
 	/** Matches a plain string value: shared by the "text" (multi-line) and "string" (single-line) campo types. */
 	private static final SpecificationBuilder<Oggetto> TEXT_SPECIFICATION_BUILDER = new SpecificationBuilder<Oggetto>() {
-		@Data
-		static class SearchRequestFormCriteriaText {
-			static final String CONTAINS = "contains";
-			static final String EQUALS = "equals";
-			String text;
-			String operator;
-			@JsonProperty("case")
-			boolean matchCase;
-		}
 		@Override
-		@SneakyThrows({JsonProcessingException.class, IllegalArgumentException.class})
 		public Specification<Oggetto> toSpecification(SchemaWorker worker, SchemaCampoReader campo, SearchRequestFormCriteria criteria) {
 			log.info("Search by {} {}", campo.getTipo(), criteria);
-			ObjectMapper mapper = new ObjectMapper();
-			SearchRequestFormCriteriaText c = mapper.treeToValue(criteria.getCriteria(), SearchRequestFormCriteriaText.class);
-			return (oggetto, query, cb) -> {
-				Expression<String> dbValue = jsonbExtractPathText(cb, oggetto.get(SCHEDA), VALUES, campo.getId());
-				String searchedText = criteria.getCriteria().path("text").asText();
-				if (!c.isMatchCase()) {
-					dbValue = cb.lower(dbValue);
-					searchedText = searchedText.toLowerCase();
-				}
-				switch (c.getOperator()) {
-				case SearchRequestFormCriteriaText.CONTAINS: {
-					return cb.like(dbValue, "%" + searchedText + "%");
-				}
-				case SearchRequestFormCriteriaText.EQUALS: {
-					return cb.equal(dbValue, searchedText);
-				}
-				default:
-					throw new IllegalArgumentException("Unexpected value: " + c.getOperator());
-				}
-			};
+			SearchRequestFormCriteriaText c = readTextCriteria(criteria.getCriteria());
+			return (oggetto, query, cb) -> textPredicate(cb,
+					jsonbExtractPathText(cb, oggetto.get(SCHEDA), VALUES, campo.getId()), c);
 		}
 	};
+
+	/** tipo "nome": the oggetto.nome column. */
+	static Specification<Oggetto> nomeSpecification(SearchRequestFormCriteria criteria) {
+		SearchRequestFormCriteriaText c = readTextCriteria(criteria.getCriteria());
+		return (oggetto, query, cb) -> textPredicate(cb, oggetto.get("nome"), c);
+	}
+
+	/** tipo "id": the oggetto id, always case-insensitive (so a typed uuid prefix matches). */
+	static Specification<Oggetto> idSpecification(SearchRequestFormCriteria criteria) {
+		SearchRequestFormCriteriaText c = readTextCriteria(criteria.getCriteria());
+		c.setMatchCase(false);
+		c.setText(Optional.ofNullable(c.getText()).orElse("").trim());
+		return (oggetto, query, cb) -> textPredicate(cb, oggetto.get("id"), c);
+	}
 
 	protected static final SpecificationBuilderRegistry<Oggetto> SPECBUILDER = new SpecificationBuilderRegistry<Oggetto>()
 			.registerSpecificationBuilder("text", TEXT_SPECIFICATION_BUILDER)
@@ -124,6 +155,8 @@ public class SearchService {
 			.registerSpecificationBuilder("chips", new SpecificationBuilder<Oggetto>() {
 				@Data
 				static class SearchRequestFormCriteriaChips {
+					static final String ALL = "all";
+					static final String ANY = "any";
 					List<String> options;
 					String operator;
 				}
@@ -133,16 +166,20 @@ public class SearchService {
 					log.info("Search by CHIPS {}", criteria);
 					ObjectMapper mapper = new ObjectMapper();
 					SearchRequestFormCriteriaChips c = mapper.treeToValue(criteria.getCriteria(), SearchRequestFormCriteriaChips.class);
-					String a = String.join(" || ", 
-							c.getOptions()
+					List<String> options = Optional.ofNullable(c.getOptions()).orElse(List.of());
+					if (options.isEmpty()) {
+						return (oggetto, query, cb) -> cb.conjunction();
+					}
+					// default "all": l'oggetto deve avere tutti i chip; "any" (compatibilità): almeno uno
+					String join = SearchRequestFormCriteriaChips.ANY.equals(c.getOperator()) ? " || " : " && ";
+					String path = String.join(join, options
 							.stream()
-							.map(token -> String.format("@ == \"%s\"", token))
+							.map(token -> String.format("exists($.values.%s[*] ? (@ == %s))",
+									jsonPathString(criteria.getCampo()), jsonPathString(token)))
 							.toList()
 							);
-					return (oggetto, query, cb) -> cb.isTrue(
-							jsonbPathMatch(cb, oggetto.get(SCHEDA), String.format("exists($.values.%s[*] ? (%s))", criteria.getCampo(), a))
-							);
-					}
+					return (oggetto, query, cb) -> cb.isTrue(jsonbPathMatch(cb, oggetto.get(SCHEDA), path));
+				}
 			})
 			;
 	
@@ -152,6 +189,10 @@ public class SearchService {
 	
 	@Data
 	public static class SearchRequestFormCriteria {
+		public static final String TIPO_NOME = "nome";
+		public static final String TIPO_ID = "id";
+		/** "schema" (default), "nome" or "id" */
+		String tipo;
 		String schema;
 		String campo;
 		JsonNode criteria;
@@ -173,8 +214,21 @@ public class SearchService {
 				.findById(search.getRepo())
 				.map(repo -> RepoWorker.wrap(repo))
 				.orElseThrow(IllegalArgumentException::new);
-		List<Specification<Oggetto>> specifications = search.query.stream().map(criteria -> worker.toSpecification(criteria)).toList();
+		List<Specification<Oggetto>> specifications = new ArrayList<>();
+		// sempre limitata al repo della ricerca
+		specifications.add((root, query, cb) -> cb.equal(root.get("repo"), search.getRepo()));
+		search.query.stream().map(criteria -> toSpecification(worker, criteria)).forEach(specifications::add);
 		return oggettoDao.findAll(andAllCriteria(specifications), search.getPageRequest());
+	}
+
+	private Specification<Oggetto> toSpecification(RepoWorker worker, SearchRequestFormCriteria criteria) {
+		if (SearchRequestFormCriteria.TIPO_NOME.equals(criteria.getTipo())) {
+			return nomeSpecification(criteria);
+		}
+		if (SearchRequestFormCriteria.TIPO_ID.equals(criteria.getTipo())) {
+			return idSpecification(criteria);
+		}
+		return worker.toSpecification(criteria);
 	}
 
 	private Specification<Oggetto> andAllCriteria(List<Specification<Oggetto>> criteria) {

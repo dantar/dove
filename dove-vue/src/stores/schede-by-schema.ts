@@ -56,8 +56,26 @@ export interface SearchOggettoForm {
     repo: string;
     pageIndex: number;
     pageSize: number;
-    query: (SearchOggettoBySchemaCampo)[];
+    query: SearchOggettoCriterio[];
 }
+
+// criteri non legati a una scheda: nome e id dell'oggetto
+export interface SearchOggettoByNome {
+    tipo: 'nome';
+    criteria: {
+        text: string;
+        operator: 'equals' | 'contains';
+        case: boolean;
+    };
+}
+export interface SearchOggettoById {
+    tipo: 'id';
+    criteria: {
+        text: string;
+        operator: 'equals' | 'contains';
+    };
+}
+export type SearchOggettoCriterio = SearchOggettoBySchemaCampo | SearchOggettoByNome | SearchOggettoById;
 
 export interface SearchOggettoBySchemaCampo {
     tipo: 'schema';
@@ -125,7 +143,8 @@ export interface SchedaOggettoCampoChips extends SchedaOggettoCampoBase {
 }
 export interface SearchOggettoBySchemaCampoCriteriaChips extends SearchOggettoBySchemaCampoCriteria {
     options: string[];
-    operator: 'any';
+    // 'all': l'oggetto deve avere tutti i chip scelti; 'any': almeno uno
+    operator: 'all' | 'any';
 }
 export interface SearchOggettoBySchemaCampoChips extends SearchOggettoBySchemaCampo {
     criteria: SearchOggettoBySchemaCampoCriteriaChips;
@@ -145,7 +164,7 @@ export class SchedaOggettoCampoChipsHandler {
     static initSearch(campo: SchedaOggettoCampoChips): SearchOggettoBySchemaCampoCriteriaChips {
         return {
             options: [],
-            operator: 'any',
+            operator: 'all',
         };
     }
     static component(): Component {

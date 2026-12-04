@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { useBackendConfig } from './backend-config';
-import type { SearchOggettoForm } from './schede-by-schema';
+import type { SearchOggettoCriterio, SearchOggettoForm } from './schede-by-schema';
 import axios from 'axios';
 import type { OggettoObj } from '@/models/browse-item';
 
@@ -66,19 +66,59 @@ function makeEmptySearchPage(): SearchPage<OggettoObj> {
 
 export const useSearchData = defineStore('searchData', () => {
   const config = useBackendConfig();
+  // ultima ricerca eseguita
   const form = ref<SearchOggettoForm>(makeEmptySearchForm());
   const found = ref<OggettoObj[]>([]);
   const page = ref<SearchPage<OggettoObj>>(makeEmptySearchPage());
+  // ricerca in costruzione e stato della pagina: nello store per ritrovarli tornando indietro
+  const draft = ref<SearchOggettoForm>(makeEmptySearchForm());
+  const view = ref<'build' | 'results'>('build');
+  const loading = ref(false);
+  const error = ref(false);
 
-  async function doSearch(f: SearchOggettoForm): Promise<SearchPage<OggettoObj>> {
-    form.value = JSON.parse(JSON.stringify(f));
+  function ensureRepo(repo: string) {
+    if (draft.value.repo !== repo) {
+      draft.value = makeEmptySearchForm();
+      draft.value.repo = repo;
+      form.value = makeEmptySearchForm();
+      found.value = [];
+      page.value = makeEmptySearchPage();
+      view.value = 'build';
+    }
+  }
+  function addCriterio(c: SearchOggettoCriterio) {
+    draft.value.query.push(JSON.parse(JSON.stringify(c)));
+  }
+  function removeCriterio(i: number) {
+    draft.value.query.splice(i, 1);
+  }
+  function clearCriteri() {
+    draft.value.query = [];
+  }
+  function backToBuilder() {
+    view.value = 'build';
+  }
+
+  async function doSearch(): Promise<void> {
+    form.value = JSON.parse(JSON.stringify(draft.value));
     form.value.pageIndex = 0;
     form.value.pageSize = PAGE_SIZE;
-    const response = await axios
-    .post<SearchPage<OggettoObj>>(`${config.backend}/search/oggetto`, form.value);
-    page.value = response.data;
-    found.value = response.data.content;
-    return response.data;
+    found.value = [];
+    page.value = makeEmptySearchPage();
+    view.value = 'results';
+    loading.value = true;
+    error.value = false;
+    try {
+      const response = await axios
+      .post<SearchPage<OggettoObj>>(`${config.backend}/search/oggetto`, form.value);
+      page.value = response.data;
+      found.value = response.data.content;
+    } catch (e) {
+      error.value = true;
+      throw e;
+    } finally {
+      loading.value = false;
+    }
   }
   async function oneMorePage(): Promise<SearchPage<OggettoObj>> {
     form.value.pageIndex++;
@@ -88,13 +128,6 @@ export const useSearchData = defineStore('searchData', () => {
     found.value.splice(found.value.length, 0, ...response.data.content);
     return response.data;
   }
-  function restartForm() {
-    form.value = makeEmptySearchForm();
-  }
-  function emptyForm(repo: string): SearchOggettoForm {
-    const f = makeEmptySearchForm();
-    f.repo = repo;
-    return f;
-  }
-  return { form, found, page, doSearch, oneMorePage, restartForm, emptyForm }
+  return { form, found, page, draft, view, loading, error,
+    ensureRepo, addCriterio, removeCriterio, clearCriteri, backToBuilder, doSearch, oneMorePage }
 })
