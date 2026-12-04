@@ -1,0 +1,49 @@
+@use '../abstracts' as *;
+
+// Albero dei chip (DataChipsEdit, DataChipsShow): connettori ├─ / └─ verso il genitore.
+// I chip di primo livello non hanno linee.
+
+$tree-indent: 1.1rem;   // rientro di ogni livello
+$tree-tick: 0.7rem;     // lunghezza del trattino orizzontale
+$tree-tick-top: 0.7em;  // altezza del trattino: a metà della prima riga
+
+.data-chip-tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  .data-chip-tree {
+    padding-left: $tree-indent;
+
+    > li {
+      position: relative;
+      padding-left: $tree-tick + 0.2rem;
+
+      // binario verticale
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-left: 1px solid $color-tree-line;
+      }
+
+      // trattino orizzontale verso il chip
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: $tree-tick-top;
+        width: $tree-tick;
+        border-top: 1px solid $color-tree-line;
+      }
+
+      // ultimo figlio: il binario si ferma al trattino (└)
+      &:last-child::before {
+        bottom: auto;
+        height: $tree-tick-top;
+      }
+    }
+  }
+}

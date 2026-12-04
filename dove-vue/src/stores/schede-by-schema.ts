@@ -124,7 +124,8 @@ export class SchedaOggettoCampoStarsHandler {
         scheda.values[campo.id] = 3;
     }
     static initSearch(campo: SchedaOggettoCampoStars): SearchOggettoBySchemaCampoCriteriaStars {
-        return {minValue: 0, maxValue: campo.max};
+        // 0 = nessuna stella selezionata (i valori salvati vanno da 1 a max)
+        return {minValue: 0, maxValue: 0};
     }
     static component(): Component {
         return SchedaOggettoCampoStarsView;

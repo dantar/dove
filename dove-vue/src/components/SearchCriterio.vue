@@ -41,7 +41,12 @@ const c = computed<any>(() => props.criterio.criteria ?? {});
         <span v-if="c.case" class="notimportant">(maiuscole/minuscole esatte)</span>
       </template>
       <template v-else-if="campo?.tipo === 'stars'">
-        <span class="criterio-op">da</span> {{ c.minValue }} <span class="criterio-op">a</span> {{ c.maxValue }} stelle
+        <template v-if="c.minValue === c.maxValue">
+          <span class="criterio-op">esattamente</span> {{ c.minValue }} {{ c.minValue === 1 ? 'stella' : 'stelle' }}
+        </template>
+        <template v-else>
+          <span class="criterio-op">da</span> {{ c.minValue }} <span class="criterio-op">a</span> {{ c.maxValue }} stelle
+        </template>
       </template>
       <template v-else-if="campo?.tipo === 'quantity'">
         <span class="criterio-op">fino a</span> {{ c.max }}

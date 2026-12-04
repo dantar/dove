@@ -19,7 +19,7 @@ const emit = defineEmits<{
 }>();
 
 // tipi di campo che il backend sa cercare (SearchService)
-const RICERCABILI = new Set(['text', 'string', 'chips']);
+const RICERCABILI = new Set(['text', 'string', 'chips', 'stars']);
 
 // popup 2: campi della scheda scelta
 const schema = ref<TipoSchedaOggetto>();

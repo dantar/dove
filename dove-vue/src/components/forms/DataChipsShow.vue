@@ -26,13 +26,6 @@ function hasSelectedChildren(def: DataChipDefinition): boolean {
 </template>
 
 <style scoped>
-.data-chip-tree {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.data-chip-tree .data-chip-tree {
-    padding-left: 1.2rem;
-}
+/* .data-chip-tree e le linee di annidamento: assets/components/_data-chips.scss */
 
 </style>

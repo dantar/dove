@@ -181,6 +181,32 @@ public class SearchService {
 					return (oggetto, query, cb) -> cb.isTrue(jsonbPathMatch(cb, oggetto.get(SCHEDA), path));
 				}
 			})
+			.registerSpecificationBuilder("stars", new SpecificationBuilder<Oggetto>() {
+				@Data
+				@JsonIgnoreProperties(ignoreUnknown = true)
+				static class SearchRequestFormCriteriaStars {
+					Integer minValue;
+					Integer maxValue;
+				}
+				@Override
+				@SneakyThrows({JsonProcessingException.class, IllegalArgumentException.class})
+				public Specification<Oggetto> toSpecification(SchemaWorker worker, SchemaCampoReader campo, SearchRequestFormCriteria criteria) {
+					log.info("Search by STARS {}", criteria);
+					SearchRequestFormCriteriaStars c = new ObjectMapper().treeToValue(criteria.getCriteria(), SearchRequestFormCriteriaStars.class);
+					int min = Optional.ofNullable(c.getMinValue()).orElse(0);
+					int max = Optional.ofNullable(c.getMaxValue()).orElse(0);
+					if (min <= 0 && max <= 0) {
+						return (oggetto, query, cb) -> cb.conjunction();
+					}
+					if (min > max) {
+						int t = min; min = max; max = t;
+					}
+					// interi: nessun rischio di iniezione nel path
+					String path = String.format("exists($.values.%s ? (@ >= %d && @ <= %d))",
+							jsonPathString(criteria.getCampo()), min, max);
+					return (oggetto, query, cb) -> cb.isTrue(jsonbPathMatch(cb, oggetto.get(SCHEDA), path));
+				}
+			})
 			;
 	
 	private static interface SpecificationBuilder<T> {
